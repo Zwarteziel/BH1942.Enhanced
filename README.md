@@ -15,6 +15,8 @@ The program starts the game in VGA mode (`graphics=vga` in the ini file, or `ega
 
 These games run per frame: on a faster computer the whole game runs faster, not only more smoothly. The emulated CPU therefore starts at the speed of a fast 286 AT (`mips=3` in the ini file, about DOSBox's default of 3000 cycles). Ctrl+F11 and Ctrl+F12 make it slower or faster and save the setting; the title bar shows the current speed.
 
+The menus can be used with the arrow keys, the mouse (click in the window first, so that the mouse is captured; Ctrl+F10 releases it), a gamepad or a flight stick: move up and down to choose, right and left to page through the missions, and press A or the fire button to select, just as with a joystick in 1988.
+
 Before a mission the game asks for a password from the manual: the name of the plane whose silhouette is shown. This is the game's own copy protection and is left as it is.
 
 ## Keys

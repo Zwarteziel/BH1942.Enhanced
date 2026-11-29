@@ -4,6 +4,7 @@
 #include <strings.h>
 #include <stdlib.h>
 #include "game.h"
+#include "machine.h"
 
 /* Battlehawks asks for the graphics mode at start (E EGA, C CGA, V VGA or
  * MCGA, T Tandy) unless it is on the command line: "bh v". An extra "l"
@@ -39,6 +40,30 @@ static void build_args(const Config *c, int joy, char *out, size_t n) {
     snprintf(out, n, c->detail == 1 ? "%c l" : "%c", gfx_letters[c->graphics]);
 }
 
+/* The 3D view is copied to the screen once per frame by a routine that the
+ * menus never use: for VGA 119C:4D67 (from a buffer at [7806]:[7808], width
+ * [7818] words, [781A] rows; doubled pixels in low resolution), for EGA
+ * 119C:3050 (writes only the bytes that changed). The core counts calls of
+ * the routine at cpu.watch_lin: frames, and 3D view on/off (machine_in_3d). */
+static const uint8_t sig_vga[] = {0x55, 0x8B, 0xEC, 0x1E, 0x56, 0x57, 0xFC, 0x8E, 0x06, 0, 0, 0x8B, 0x2E, 0, 0,
+    0x8B, 0x1E, 0, 0, 0x8B, 0x16, 0, 0, 0xF7, 0x06, 0, 0, 0xFF, 0xFF};
+static const uint8_t any_vga[sizeof sig_vga] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0};
+static const uint8_t sig_ega[] = {0x55, 0x8B, 0xEC, 0x1E, 0x56, 0x57, 0x8B, 0x0E, 0, 0, 0xA1, 0, 0, 0x2E, 0xA3, 0, 0,
+    0xA1, 0, 0, 0x2E, 0xA3, 0, 0, 0x8B, 0x1E, 0, 0, 0xC5, 0x76, 0x06, 0xC4, 0x7E, 0x0A, 0xFC};
+static const uint8_t any_ega[sizeof sig_ega] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1,
+    0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0};
+
+static void scan(Machine *m) {
+    int vga = m->vmode == 0x13;
+    const uint8_t *sig = vga ? sig_vga : sig_ega, *any = vga ? any_vga : any_ega;
+    size_t n = vga ? sizeof sig_vga : sizeof sig_ega;
+    uint32_t w = m->cpu.watch_lin;
+    if (w && machine_sig_match(m->mem + w, sig, any, n)) return;
+    m->cpu.watch_lin = 0;
+    for (uint32_t a = 0x500; a < 0xA0000 - n; a++)
+        if (m->mem[a] == 0x55 && machine_sig_match(m->mem + a, sig, any, n)) { m->cpu.watch_lin = a; break; }
+}
+
 const GameInfo GAME = {
     .name = "Battlehawks 1942 Enhanced",
     .short_name = "bh1942",
@@ -52,4 +77,6 @@ const GameInfo GAME = {
     .ini_write = ini_write,
     .ini_read = ini_read,
     .build_args = build_args,
+    .menu_joystick = 1,
+    .scan = scan,
 };
