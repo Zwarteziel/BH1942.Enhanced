@@ -1,6 +1,6 @@
 # Battlehawks 1942 Enhanced
 
-Runs **Battlehawks 1942** (Lucasfilm Games, 1988) on modern Windows with your original game files: no DOSBox needed, sharp or CRT-style scaling, gamepad and flight stick support, and AdLib music.
+Runs **Battlehawks 1942** (Lucasfilm Games, 1988) on modern Windows with your original game files: no DOSBox needed, sharp or CRT-style scaling, gamepad and flight stick support, and an optional AdLib sound mode.
 
 Early test version (0.1.x). It uses the shared core of [Lucasfilm WW2 Air Combat](https://github.com/Zwarteziel/Lucasfilm-WW2AirCombat.Core), which also runs Their Finest Hour and Secret Weapons of the Luftwaffe.
 
@@ -13,7 +13,7 @@ The program starts the game in VGA mode (`graphics=vga` in the ini file, or `ega
 
 ## Sound
 
-Battlehawks only has PC speaker sound. With `speaker=adlib` in the ini file the program plays the same tones with a softer FM instrument on the (emulated) AdLib card instead of the hard square wave of the speaker; `speaker=pc` is the original sound.
+Battlehawks only has PC speaker sound. With `speaker=adlib` in the ini file the program plays the engine and other tones with a fuller FM instrument on the (emulated) AdLib card instead of the hard square wave of the speaker. Gunfire and explosions are noise (a random pitch every few milliseconds), which FM turns into quacking little tones; those keep the speaker sound, softened by a low-pass filter. `speaker=pc` is the original sound.
 
 ## Speed
 
