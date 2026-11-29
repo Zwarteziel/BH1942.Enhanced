@@ -125,6 +125,7 @@ const GameInfo GAME = {
     .ega_monitor = 1,
     .args_example = "v, or v l for low resolution",
     .default_mips = 3,
+    .default_fps = 30,
     .defaults = defaults,
     .ini_write = ini_write,
     .ini_read = ini_read,
