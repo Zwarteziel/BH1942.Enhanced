@@ -9,7 +9,11 @@ Early test version (0.1.x). It uses the shared core of [Lucasfilm WW2 Air Combat
 1. Put `BH1942-Enhanced.exe` in the folder with the game: `BH.EXE` and the `FDAT` and `SCREENS` folders (as copied from the original disks or installed with `INSTALL.BAT`).
 2. Start `BH1942-Enhanced.exe`. The first start writes `bh1942-enhanced.ini` with all settings and an explanation for each.
 
-The game asks for the graphics mode at start; the program answers it for you (`graphics=vga` in the ini file, or `ega`, `cga`, `tandy`, or `ask`). The VGA mode of Battlehawks uses the EGA colours, so the CRT shader emulates an EGA monitor by default (`monitor=auto`; Ctrl+F1 switches between an EGA and a VGA monitor).
+The program starts the game in VGA mode (`graphics=vga` in the ini file, or `ega`, `cga`, `tandy`, or `ask` to let the game ask). `lowres=1` gives the game's low-resolution mode. The VGA mode of Battlehawks uses the EGA colours, so the CRT shader emulates an EGA monitor by default (`monitor=auto`; Ctrl+F1 switches between an EGA and a VGA monitor).
+
+## Speed
+
+These games run per frame: on a faster computer the whole game runs faster, not only more smoothly. The emulated CPU therefore starts at the speed of a fast 286 AT (`mips=3` in the ini file, about DOSBox's default of 3000 cycles). Ctrl+F11 and Ctrl+F12 make it slower or faster and save the setting; the title bar shows the current speed.
 
 Before a mission the game asks for a password from the manual: the name of the plane whose silhouette is shown. This is the game's own copy protection and is left as it is.
 
@@ -23,7 +27,7 @@ Before a mission the game asks for a password from the manual: the name of the p
 | Ctrl+F7 / Ctrl+F8 | Stick response curve (saved) |
 | Ctrl+F9 | Speed, frame rate and CPU speed in the picture |
 | Ctrl+F10 | Release the mouse |
-| Ctrl+F11 / Ctrl+F12 | Emulated CPU slower / faster |
+| Ctrl+F11 / Ctrl+F12 | Emulated CPU slower / faster (saved) |
 | F12 | Screenshot |
 
 ## Building
