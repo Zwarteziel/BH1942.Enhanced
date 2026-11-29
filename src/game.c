@@ -69,17 +69,39 @@ static void tandy_sound(Machine *m) {
     uint32_t ds = m->mem[seg * 16 + 0x1E] | m->mem[seg * 16 + 0x1F] << 8;
     uint32_t flag = ds * 16 + 0xA7F8;
     if (flag + 1 < 0xA0000) { m->mem[flag] = 1; m->mem[flag + 1] = 0; }
-    /* The Tandy engine sound: volume on 2 ticks, off 1, loop. The loop's
-     * jump distance in the data is -15320 instead of -20, into other data:
-     * the driver then parsed garbage with interrupts off for ~110 ms at a
-     * time (sound and game stuttered). Point it back at the volume. */
-    static const uint8_t eng[] = {0xFF, 0x0A, 0x80, 0xBB, 0xFF, 0x00, 0x02, 0x00, 0xFF, 0x0A, 0x00, 0x00,
-                                  0xFF, 0x00, 0x01, 0x00, 0xFE, 0x26};
-    for (uint32_t a = 0x10000; a < 0xA0000 - sizeof eng - 2; a++)
-        if (m->mem[a] == 0xFF && m->mem[a + 2] == 0x80 && !memcmp(m->mem + a, eng, sizeof eng)) {
-            m->mem[a + sizeof eng] = 0xEC; m->mem[a + sizeof eng + 1] = 0xFF;
-            break;
-        }
+    /* The Tandy engine. Its data plays the tone the main program sets for
+     * the speaker engine (a count of about 36000, 33 Hz on the speaker), but
+     * the Tandy driver divides counts by 64 for the chip, so it came out 6x
+     * too high (195 Hz), switched on 2 ticks and off 1 (a fast 79 Hz
+     * flutter). And the loop at the end jumped -15320 bytes instead of -20,
+     * into other data: the driver then parsed garbage with interrupts off
+     * for about 110 ms at a time. Replaced by what Tandy games did for low
+     * notes: the tone at the shortest period (a steady level) and the volume
+     * switched on 4 ticks and off 3, a 34 Hz square wave like the speaker
+     * engine. The engine moves from voice 0 to voice 1, so the main
+     * program's pitch updates (to voice 0 and to the word at +6 of this
+     * data) no longer matter. */
+    static const uint8_t eng[] = {0xFF, 0x26, 0x00, 0x00, 0xFF, 0x04, 0, 0, 0xFF, 0x0A, 0x80, 0xBB,
+                                  0xFF, 0x00, 0x02, 0x00, 0xFF, 0x0A, 0x00, 0x00, 0xFF, 0x00, 0x01, 0x00, 0xFE, 0x26};
+    static const uint8_t neweng[32] = {
+        0xFF, 0x04, 0x40, 0x00,  /* pitch: count 64, chip period 1 = steady level */
+        0xFF, 0x0E, 0x00, 0x00,  /* spare field; the main program writes its pitch here */
+        0xFF, 0x0A, 0x00, 0xF0,  /* volume on (full) */
+        0xFF, 0x00, 0x04, 0x00,  /* 4 ticks */
+        0xFF, 0x0A, 0x00, 0x00,  /* volume off */
+        0xFF, 0x00, 0x03, 0x00,  /* 3 ticks */
+        0xFE, 0x26, 0xEC, 0xFF,  /* loop for ever, back to "volume on" */
+        0xFF, 0x00, 0x00, 0x00}; /* end */
+    /* sound 12 through the driver's table of sounds: far pointer at ES:[n*4-2F64] */
+    uint32_t t = ds * 16 + ((12 * 4 - 0x2F64) & 0xFFFF);
+    if (t + 4 >= 0xA0000) return;
+    uint32_t hdr = (uint32_t)(m->mem[t + 2] | m->mem[t + 3] << 8) * 16 + (m->mem[t] | m->mem[t + 1] << 8);
+    if (hdr + 0x3C + sizeof eng >= 0xA0000) return;
+    uint8_t *h = m->mem + hdr, *q = h + 0x3C;
+    if (h[0x0E] != 0x3C || h[0x0F] || h[0x10] || h[0x11]) return;
+    for (size_t i = 0; i < sizeof eng; i++) if (i != 6 && i != 7 && q[i] != eng[i]) return;
+    memcpy(q, neweng, sizeof neweng);
+    h[0x0E] = 0; h[0x10] = 0x3C;
 }
 
 static void scan(Machine *m) {
