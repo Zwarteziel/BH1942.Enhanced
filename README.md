@@ -11,6 +11,10 @@ Early test version (0.1.x). It uses the shared core of [Lucasfilm WW2 Air Combat
 
 The program starts the game in VGA mode (`graphics=vga` in the ini file, or `ega`, `cga`, `tandy`, or `ask` to let the game ask). `lowres=1` gives the game's low-resolution mode. The VGA mode of Battlehawks uses the EGA colours, so the CRT shader emulates an EGA monitor by default (`monitor=auto`; Ctrl+F1 switches between an EGA and a VGA monitor).
 
+## Sound
+
+Battlehawks only has PC speaker sound. With `speaker=adlib` in the ini file the program plays the same tones with a softer FM instrument on the (emulated) AdLib card instead of the hard square wave of the speaker; `speaker=pc` is the original sound.
+
 ## Speed
 
 These games run per frame: on a faster computer the whole game runs faster, not only more smoothly. The emulated CPU therefore starts at the speed of a fast 286 AT (`mips=3` in the ini file, about DOSBox's default of 3000 cycles). Ctrl+F11 and Ctrl+F12 make it slower or faster and save the setting; the title bar shows the current speed.
