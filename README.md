@@ -13,13 +13,15 @@ The program starts the game in VGA mode (`graphics=vga` in the ini file, or `ega
 
 ## Sound
 
-Battlehawks only has PC speaker sound. With `speaker=adlib` in the ini file the program plays the engine and other tones with a fuller FM instrument on the (emulated) AdLib card instead of the hard square wave of the speaker. Gunfire and explosions are noise (a random pitch every few milliseconds), which FM turns into quacking little tones; those keep the speaker sound, softened by a low-pass filter. `speaker=pc` is the original sound.
+Battlehawks as released only has PC speaker sound. With `speaker=adlib` in the ini file the program plays the engine and other tones with a fuller FM instrument on the (emulated) AdLib card instead of the hard square wave of the speaker. Gunfire and explosions are noise (a random pitch every few milliseconds), which FM turns into quacking little tones; those keep the speaker sound, softened by a low-pass filter. `speaker=pc` is the original sound.
+
+`speaker=tandy` brings back sound that never shipped. The game's sound driver also has a path for the Tandy 1000 sound chip (three tones and a noise channel, with its own set of sounds: real noise for gunfire and explosions, a pulsing engine), but the start-up code switches it off again right after choosing it, even on a Tandy. This option switches it on and emulates the chip. One data error that made the driver hang for a tenth of a second at a time (the jump at the end of the engine loop) is corrected in memory; the game files are not changed. Since nobody ever finished testing this, other sounds may be odd: `speaker=pc` or `adlib` are the safe choices.
 
 ## Speed
 
 These games run per frame: on a faster computer the whole game runs faster, not only more smoothly. The emulated CPU therefore starts at the speed of a fast 286 AT (`mips=3` in the ini file, about DOSBox's default of 3000 cycles). Ctrl+F11 and Ctrl+F12 make it slower or faster and save the setting; the title bar shows the current speed.
 
-The menus can be used with the arrow keys, the mouse (click in the window first, so that the mouse is captured; Ctrl+F10 releases it), a gamepad or a flight stick: move up and down to choose, right and left to page through the missions, and press A or the fire button to select, just as with a joystick in 1988.
+The menus can be used with the arrow keys, the mouse (click in the window first, so that the mouse is captured; Ctrl+F10 releases it), a gamepad or a flight stick: move up and down to choose, right and left to page through the missions, and press A or the fire button to select, just as with a joystick in 1988. The game itself moves the selection at every poll of the stick (a hundred times a second); in the menus a push of the stick is therefore one step, and holding it repeats after half a second, like a key.
 
 Before a mission the game asks for a password from the manual: the name of the plane whose silhouette is shown. This is the game's own copy protection and is left as it is.
 
