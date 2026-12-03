@@ -179,11 +179,11 @@ static void scan(Machine *m) {
         if (m->mem[a] == 0x55 && machine_sig_match(m->mem + a, sig, any, n)) { m->cpu.watch_lin = a; break; }
 }
 
-/* Battlehawks looks around with the number keys: 1 (and 8) forward, 2 back,
- * 3 down, 4 (and 5) left, 6 (and 7) right. The right stick and the hat:
- * left and right (also diagonally) to the sides, down to the rear, up and
- * centre forward. */
-static const int look_keys[9] = {0x07, 0x07, 0x02, 0x05, 0x05, 0x05, 0x03, 0x07, 0x02};
+/* Battlehawks looks around with the number keys: 8 forward (9 forward
+ * without the gunsight), 2 back, 3 down, 4 (and 5) left, 6 (and 7) right;
+ * 1 is no view. The right stick and the hat: left and right (also
+ * diagonally) to the sides, down to the rear, up and centre forward. */
+static const int look_keys[9] = {0x07, 0x07, 0x09, 0x05, 0x05, 0x05, 0x03, 0x07, 0x09};
 
 const GameInfo GAME = {
     .name = "Battlehawks 1942 Enhanced",
