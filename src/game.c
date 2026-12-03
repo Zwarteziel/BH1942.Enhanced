@@ -4,6 +4,7 @@
 #include <strings.h>
 #include <stdlib.h>
 #include "game.h"
+#include "icon.inc"
 #include "machine.h"
 
 /* Battlehawks asks for the graphics mode at start (E EGA, C CGA, V VGA or
@@ -119,6 +120,8 @@ static void scan(Machine *m) {
 const GameInfo GAME = {
     .name = "Battlehawks 1942 Enhanced",
     .short_name = "bh1942",
+    .icon = icon_px,
+    .icon_size = icon_px_size,
     .exe = {"BH.EXE", NULL},
     .files_hint = " and the FDAT and SCREENS folders",
     .original = "Battlehawks 1942 (1988)",
