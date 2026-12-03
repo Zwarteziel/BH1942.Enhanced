@@ -29,6 +29,8 @@ At start the game measures the speed of the computer and keeps an estimate of th
 
 The menus can be used with the arrow keys, the mouse (click in the window first, so that the mouse is captured; Ctrl+F10 releases it), a gamepad or a flight stick: move up and down to choose, right and left to page through the missions, and press A or the fire button to select, just as with a joystick in 1988. The game itself moves the selection at every poll of the stick (a hundred times a second); in the menus a push of the stick is therefore one step, and holding it repeats after half a second, like a key.
 
+In flight the right stick of a gamepad (or the hat of a flight stick) looks around with the game's view keys: left and right (also diagonally) look to the sides (keys 4 and 6), down looks back (2), and up or letting go looks forward again (1). The down view (3) stays on the keyboard. `rightstick_views=0` or `hat_views=0` switch this off.
+
 Before a mission the first edition asks for a password from the manual: the name of the plane whose silhouette is shown. This is the game's own copy protection and is left as it is; the Air Combat Classics edition (1993) no longer asks.
 
 ## Keys
