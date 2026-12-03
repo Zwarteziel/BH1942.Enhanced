@@ -3,6 +3,7 @@
 #include <string.h>
 #include <strings.h>
 #include <stdlib.h>
+#include <math.h>
 #include "game.h"
 #include "icon.inc"
 #include "machine.h"
@@ -179,6 +180,95 @@ static void scan(Machine *m) {
         if (m->mem[a] == 0x55 && machine_sig_match(m->mem + a, sig, any, n)) { m->cpu.watch_lin = a; break; }
 }
 
+/* Bands of colour in the sky (sky_bands). Battlehawks has only sky (light
+ * cyan) and sea (blue) in its 3D view; everything else is a bitmap. The
+ * horizon is where the two colours meet: every such meeting point on a grid
+ * of every second row and column is collected and a straight line is
+ * fitted through them (twice, the second time without points more than
+ * 3 pixels off, so planes and ships on the horizon do not matter). Sky
+ * pixels then get a colour by their distance above that line:
+ *   1 (default) the 16 EGA colours only: white at the horizon, then a
+ *     chequered and a sparse dither of white into the light cyan;
+ *   2 subtle steps from near white into the game's sky colour;
+ *   3 light at the horizon, deeper blue higher up.
+ * Only sky pixels in a row of at least 6 of them change: the cockpit art
+ * has single sky-coloured pixels. Without a horizon in the picture the sky
+ * stays as it is. Only the picture changes, not the game. */
+#define SKY_RGBA 0xFFFFFF55u /* EGA light cyan 85,255,255 */
+#define SEA_RGBA 0xFFAA0000u /* EGA blue 0,0,170 */
+#define WHITE_RGBA 0xFFFFFFFFu
+
+static uint32_t rgb(int r, int g, int b) { return 0xFF000000u | (uint32_t)b << 16 | (uint32_t)g << 8 | (uint32_t)r; }
+
+static uint32_t band_colour(int mode, double d, int x, int y) {
+    static const uint8_t edge[] = {3, 6, 9, 13, 18, 24, 31, 41, 54};
+    if (mode == 1) {
+        if (d < 4) return WHITE_RGBA;
+        if (d < 9) return (x + y) & 1 ? SKY_RGBA : WHITE_RGBA;
+        if (d < 16) return !(x & 1) && !(y & 1) ? WHITE_RGBA : SKY_RGBA;
+        return SKY_RGBA;
+    }
+    int band = 0;
+    while (band < 9 && d >= edge[band]) band++;
+    double t;
+    if (mode == 2 || band <= 5) {   /* near white (235,255,255) to the sky colour */
+        t = mode == 2 ? band / 9.0 : band / 5.0;
+        return rgb((int)(235 + (85 - 235) * t + 0.5), 255, 255);
+    }
+    t = (band - 5) / 4.0;           /* mode 3 higher up: on to a deeper blue */
+    return rgb((int)(85 + (40 - 85) * t + 0.5), (int)(255 + (200 - 255) * t + 0.5), (int)(255 + (235 - 255) * t + 0.5));
+}
+
+static void sky_bands(Machine *m, uint32_t *px, int w, int h) {
+    if (w != 320 || h != 200 || m->post_fx < 1 || m->post_fx > 3) return;
+    /* meeting points of sky and sea, along rows and columns */
+    static float hx[4000], hy[4000];
+    int n = 0;
+    for (int y = 0; y < h && n < 3990; y += 2)
+        for (int x = 1; x < w; x++) {
+            uint32_t a = px[y * w + x - 1], b = px[y * w + x];
+            if ((a == SKY_RGBA && b == SEA_RGBA) || (a == SEA_RGBA && b == SKY_RGBA)) { hx[n] = x; hy[n] = y + 0.5f; n++; }
+        }
+    for (int x = 0; x < w && n < 3990; x += 2)
+        for (int y = 1; y < h; y++) {
+            uint32_t a = px[(y - 1) * w + x], b = px[y * w + x];
+            if ((a == SKY_RGBA && b == SEA_RGBA) || (a == SEA_RGBA && b == SKY_RGBA)) { hx[n] = x + 0.5f; hy[n] = y; n++; }
+        }
+    if (n < 8) return;
+    /* a line through them (principal axis), twice */
+    double nx = 0, ny = 1, c = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        double sx = 0, sy = 0; int k = 0;
+        for (int i = 0; i < n; i++) if (!pass || fabs(nx * hx[i] + ny * hy[i] + c) <= 3) { sx += hx[i]; sy += hy[i]; k++; }
+        if (k < 8) return;
+        double mx = sx / k, my = sy / k, sxx = 0, syy = 0, sxy = 0;
+        for (int i = 0; i < n; i++) if (!pass || fabs(nx * hx[i] + ny * hy[i] + c) <= 3) {
+            double dx = hx[i] - mx, dy = hy[i] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+        }
+        double ang = 0.5 * atan2(2 * sxy, sxx - syy);   /* direction of the line */
+        nx = -sin(ang); ny = cos(ang); c = -(nx * mx + ny * my);
+    }
+    /* the sky side: positive */
+    double sum = 0;
+    for (int i = 0; i < w * h; i += 7)
+        if (px[i] == SKY_RGBA) sum += nx * (i % w) + ny * (i / w) + c;
+    if (sum < 0) { nx = -nx; ny = -ny; c = -c; }
+    for (int y = 0; y < h; y++) {
+        uint32_t *row = px + y * w;
+        for (int x = 0; x < w;) {
+            if (row[x] != SKY_RGBA) { x++; continue; }
+            int e = x;
+            while (e < w && row[e] == SKY_RGBA) e++;
+            if (e - x >= 6)
+                for (int i = x; i < e; i++) {
+                    double d = nx * (i + 0.5) + ny * (y + 0.5) + c;
+                    if (d < 60) row[i] = band_colour(m->post_fx, d, i, y);
+                }
+            x = e;
+        }
+    }
+}
+
 /* Battlehawks looks around with the number keys: 8 forward (9 forward
  * without the gunsight), 2 back, 3 down, 4 (and 5) left, 6 (and 7) right;
  * 1 is no view. The right stick and the hat: left and right (also
@@ -191,6 +281,8 @@ const GameInfo GAME = {
     .icon = icon_px,
     .icon_size = icon_px_size,
     .look_keys = look_keys,
+    .post_render = sky_bands,
+    .post_help = "; Bands of colour in the sky in the flight view: 1 = white at the horizon,\n; dithered into the sky with the 16 EGA colours (default), 2 = subtle steps\n; into the game's sky colour, 3 = light at the horizon and deeper blue higher\n; up, 0 = the game's single sky colour\n",
     .exe = {"BH.EXE", NULL},
     .files_hint = " and the FDAT and SCREENS folders",
     .original = "Battlehawks 1942 (1988)",
