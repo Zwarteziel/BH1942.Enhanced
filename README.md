@@ -9,7 +9,7 @@ Early test version (0.1.x). It uses the shared core of [Lucasfilm WW2 Air Combat
 1. Put `BH1942-Enhanced.exe` in the folder with the game: `BH.EXE` and the `FDAT` and `SCREENS` folders (as copied from the original disks or installed with `INSTALL.BAT`).
 2. Start `BH1942-Enhanced.exe`. The first start writes `bh1942-enhanced.ini` with all settings and an explanation for each.
 
-Works with the first edition (1988) and with the version in the Air Combat Classics bundle (1993). The Classics version calibrates the joystick at start (centre, upper left, lower right, centre); the program answers that for you. It also holds its own frame rate, at about 26 frames per second.
+Works with the first edition (1988) and with the version in the Air Combat Classics bundle (1993). The Classics version calibrates the joystick at start (centre, upper left, lower right, centre); the program answers that for you.
 
 The program starts the game in VGA mode (`graphics=vga` in the ini file, or `ega`, `cga`, `tandy`, or `ask` to let the game ask). `lowres=1` gives the game's low-resolution mode. The VGA mode of Battlehawks uses the EGA colours, so the CRT shader emulates an EGA monitor by default (`monitor=auto`; Ctrl+F1 switches between an EGA and a VGA monitor).
 
@@ -24,6 +24,8 @@ Battlehawks as released only has PC speaker sound. With `speaker=adlib` in the i
 These games run per frame: on a faster computer the whole game runs faster, not only more smoothly. The emulated CPU therefore starts at the speed of a fast 286 AT (`mips=3` in the ini file, about DOSBox's default of 3000 cycles). The title bar shows the current CPU speed.
 
 Because the game advances one step per frame, it also slows down when the screen gets busy: many planes, bullets and explosions take longer to draw, so there are fewer frames per second and everything moves more slowly (DOSBox and the original PCs did the same). The program therefore holds the flight view at a steady 30 frames per second (`frame_rate=30` in the ini file): in a light scene the emulated CPU waits after each frame, in a busy one it runs up to three times faster, so the game keeps its speed. Ctrl+F11 and Ctrl+F12 make the game slower or faster (fewer or more frames per second) and save the setting. `frame_rate=0` gives the original behaviour, where the speed follows `mips`.
+
+At start the game measures the speed of the computer and keeps an estimate of the frames per second it will get (at most 24). Both editions scale one value per mission with it; the Air Combat Classics edition also uses it to hold its frame rate (each frame at least 1/estimate of a second of its timer, about 26 frames per second at most). With a steady frame rate the program sets that estimate to the frame rate, so the Classics edition also runs at 30 frames per second and the mission value fits the frames the game really gets. With `frame_rate=0` the game's own measurement is left alone.
 
 The menus can be used with the arrow keys, the mouse (click in the window first, so that the mouse is captured; Ctrl+F10 releases it), a gamepad or a flight stick: move up and down to choose, right and left to page through the missions, and press A or the fire button to select, just as with a joystick in 1988. The game itself moves the selection at every poll of the stick (a hundred times a second); in the menus a push of the stick is therefore one step, and holding it repeats after half a second, like a key.
 

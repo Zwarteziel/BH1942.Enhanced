@@ -105,6 +105,50 @@ static void tandy_sound(Machine *m) {
     h[0x0E] = 0; h[0x10] = 0x3C;
 }
 
+/* The game measures its speed at start: 65535 loops against the BIOS clock,
+ * looked up in a table (24, 18, 15, 12, 11, 9, ...: frames per second it
+ * expects), stored in a byte. The first edition (1988) never reads it. The
+ * Air Combat Classics edition (1993) uses it to hold the frame rate: each
+ * frame lasts at least 236.7/estimate ticks of its timer (at most about
+ * 26 frames per second on a fast machine), and it scales one per-mission
+ * value with it. With a steady frame rate (frame_rate > 0) the estimate is
+ * set to that frame rate, as Their Finest Hour's is: the program holds the
+ * pace, and the game counts in the frames it really gets. */
+static const uint8_t sig_est[] = {0x83, 0xFB, 0x0A, 0x73, 0x0F, 0x8A, 0x87, 0, 0, 0xA2, 0, 0, 0xC6, 0x06, 0, 0, 0x01,
+    0xEB, 0x0B, 0x90, 0xC6, 0x06, 0, 0, 0x03};
+static const uint8_t any_est[sizeof sig_est] = {0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0};
+static uint32_t est_code;
+static uint16_t est_off;
+
+static void frame_estimate(Machine *m) {
+    if (m->pace_fps <= 0) return;
+    int want = (int)(m->pace_fps + 0.5);
+    if (want < 3) want = 3;
+    if (want > 200) want = 200;
+    size_t n = sizeof sig_est;
+    uint8_t *c = est_code ? m->mem + est_code : NULL;
+    if (!c || !(machine_sig_match(c, sig_est, any_est, n) || (c[5] == 0xB0 && c[6] == want))) {
+        est_code = 0;
+        for (uint32_t a = 0x500; a < 0xA0000 - n; a++)
+            if (m->mem[a] == 0x83 && machine_sig_match(m->mem + a, sig_est, any_est, n) &&
+                m->mem[a + 10] == m->mem[a + 22] && m->mem[a + 11] == m->mem[a + 23]) {
+                est_code = a; est_off = (uint16_t)(m->mem[a + 10] | m->mem[a + 11] << 8);
+                break;
+            }
+        if (!est_code) return;
+        c = m->mem + est_code;
+    }
+    /* mov al,[bx+table] -> mov al,<frame rate>; nop; nop (fast machines), and
+     * the minimum for slow ones */
+    c[5] = 0xB0; c[6] = (uint8_t)want; c[7] = c[8] = 0x90;
+    c[24] = (uint8_t)want;
+    /* the measurement may already have run: the byte itself (DS at the
+     * frame-present call, or before the first flight the stack segment) */
+    uint16_t ds = m->present_ds ? m->present_ds : m->cpu.s[SS];
+    uint8_t *v = m->mem + ((uint32_t)ds << 4) + est_off;
+    if ((v[0] >= 3 && v[0] <= 24) || v[0] == want) v[0] = (uint8_t)want;
+}
+
 /* The Air Combat Classics edition (1993) calibrates the joystick at start:
  * centre, upper left, lower right and centre again, each with the button.
  * The first edition does not. Answered for the player when the game asks. */
@@ -119,6 +163,7 @@ static void classics_calibration(Machine *m) {
 
 static void scan(Machine *m) {
     classics_calibration(m);
+    frame_estimate(m);
     if (m->spk_mode == 2) tandy_sound(m);
     int vga = m->vmode == 0x13;
     const uint8_t *sig = vga ? sig_vga : sig_ega, *any = vga ? any_vga : any_ega;
