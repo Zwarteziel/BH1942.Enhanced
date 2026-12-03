@@ -109,11 +109,14 @@ static void tandy_sound(Machine *m) {
  * looked up in a table (24, 18, 15, 12, 11, 9, ...: frames per second it
  * expects), stored in a byte. The first edition (1988) never reads it. The
  * Air Combat Classics edition (1993) uses it to hold the frame rate: each
- * frame lasts at least 236.7/estimate ticks of its timer (at most about
- * 26 frames per second on a fast machine), and it scales one per-mission
- * value with it. With a steady frame rate (frame_rate > 0) the estimate is
- * set to that frame rate, as Their Finest Hour's is: the program holds the
- * pace, and the game counts in the frames it really gets. */
+ * frame lasts at least 236/estimate ticks of its 236.7 Hz timer: on a fast
+ * machine (estimate 24) 9 ticks, 26.3 frames per second, the speed the
+ * program holds by default (frame_rate=26.3). Both editions also scale one
+ * per-mission value with it. With a steady frame rate (frame_rate > 0) the
+ * estimate follows the frame rate, as Their Finest Hour's does: 24 (what a
+ * fast machine measured) up to 26.3 frames per second, the frame rate itself
+ * above that, so the game neither holds itself back nor counts in frames it
+ * does not get. */
 static const uint8_t sig_est[] = {0x83, 0xFB, 0x0A, 0x73, 0x0F, 0x8A, 0x87, 0, 0, 0xA2, 0, 0, 0xC6, 0x06, 0, 0, 0x01,
     0xEB, 0x0B, 0x90, 0xC6, 0x06, 0, 0, 0x03};
 static const uint8_t any_est[sizeof sig_est] = {0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0};
@@ -125,6 +128,7 @@ static void frame_estimate(Machine *m) {
     int want = (int)(m->pace_fps + 0.5);
     if (want < 3) want = 3;
     if (want > 200) want = 200;
+    if (want > 24 && m->pace_fps <= 236.7 / 9 + 0.01) want = 24;   /* 9 ticks a frame: as measured */
     size_t n = sizeof sig_est;
     uint8_t *c = est_code ? m->mem + est_code : NULL;
     if (!c || !(machine_sig_match(c, sig_est, any_est, n) || (c[5] == 0xB0 && c[6] == want))) {
@@ -186,7 +190,7 @@ const GameInfo GAME = {
     .ega_monitor = 1,
     .args_example = "v, or v l for low resolution",
     .default_mips = 3,
-    .default_fps = 30,
+    .default_fps = 26.3,   /* the Classics edition's own pace on a fast machine: 236.7 Hz / 9 */
     .defaults = defaults,
     .ini_write = ini_write,
     .ini_read = ini_read,
