@@ -9,6 +9,8 @@ Early test version (0.1.x). It uses the shared core of [Lucasfilm WW2 Air Combat
 1. Put `BH1942-Enhanced.exe` in the folder with the game: `BH.EXE` and the `FDAT` and `SCREENS` folders (as copied from the original disks or installed with `INSTALL.BAT`).
 2. Start `BH1942-Enhanced.exe`. The first start writes `bh1942-enhanced.ini` with all settings and an explanation for each.
 
+Works with the first edition (1988) and with the version in the Air Combat Classics bundle (1993). The Classics version calibrates the joystick at start (centre, upper left, lower right, centre); the program answers that for you. It also holds its own frame rate, at about 26 frames per second.
+
 The program starts the game in VGA mode (`graphics=vga` in the ini file, or `ega`, `cga`, `tandy`, or `ask` to let the game ask). `lowres=1` gives the game's low-resolution mode. The VGA mode of Battlehawks uses the EGA colours, so the CRT shader emulates an EGA monitor by default (`monitor=auto`; Ctrl+F1 switches between an EGA and a VGA monitor).
 
 ## Sound
@@ -25,7 +27,7 @@ Because the game advances one step per frame, it also slows down when the screen
 
 The menus can be used with the arrow keys, the mouse (click in the window first, so that the mouse is captured; Ctrl+F10 releases it), a gamepad or a flight stick: move up and down to choose, right and left to page through the missions, and press A or the fire button to select, just as with a joystick in 1988. The game itself moves the selection at every poll of the stick (a hundred times a second); in the menus a push of the stick is therefore one step, and holding it repeats after half a second, like a key.
 
-Before a mission the game asks for a password from the manual: the name of the plane whose silhouette is shown. This is the game's own copy protection and is left as it is.
+Before a mission the first edition asks for a password from the manual: the name of the plane whose silhouette is shown. This is the game's own copy protection and is left as it is; the Air Combat Classics edition (1993) no longer asks.
 
 ## Keys
 

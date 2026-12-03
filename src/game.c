@@ -105,7 +105,20 @@ static void tandy_sound(Machine *m) {
     h[0x0E] = 0; h[0x10] = 0x3C;
 }
 
+/* The Air Combat Classics edition (1993) calibrates the joystick at start:
+ * centre, upper left, lower right and centre again, each with the button.
+ * The first edition does not. Answered for the player when the game asks. */
+static void classics_calibration(Machine *m) {
+    static const char ask[] = "Center joystick, then click button.";
+    static int looked;
+    if (m->joy_autocal || looked > 30) return;   /* only in the first half minute */
+    looked++;
+    for (uint32_t a = 0x500; a < 0xA0000 - sizeof ask; a++)
+        if (m->mem[a] == 'C' && !memcmp(m->mem + a, ask, sizeof ask - 1)) { m->joy_autocal = 2; return; }
+}
+
 static void scan(Machine *m) {
+    classics_calibration(m);
     if (m->spk_mode == 2) tandy_sound(m);
     int vga = m->vmode == 0x13;
     const uint8_t *sig = vga ? sig_vga : sig_ega, *any = vga ? any_vga : any_ega;
