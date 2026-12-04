@@ -21,7 +21,7 @@ SDL3 handles the window, scaling, sound and controllers.
 ## What's enhanced
 
 _Graphics_
-- **Sky bands** The single-coloured sky gets bands near the horizon, as SWOTL has them: by default white at the horizon, dithered into the sky with the game's own 16 EGA colours. They follow the horizon in every view and every roll. Two smoother looks, or the original sky.
+- **Sky bands** The single-coloured sky gets bands near the horizon. You can choose between dithered or smoother looks, or the original sky.
 - **CRT shader** The VGA mode of Battlehawks uses the 16 EGA colours, so by default the picture looks like an EGA monitor of the time, with the CRT shaders and colour emulation of DOSBox Staging 0.83. A VGA monitor can be chosen too.
 - **Display** Window or full screen, with the original 4:3 aspect ratio, and *sharp*, *nearest* or *linear* scaling.
 
@@ -30,7 +30,7 @@ _Sound_
 - **Tandy sound** The game contains sound for the Tandy 1000 sound chip that was switched off before release. An experimental option switches it back on.
 
 _Gameplay_
-- **Steady frame rate** The flight view runs at a steady pace, so the game no longer slows down when many planes and bullets are on screen. By default 26.3 frames per second: the pace that LucasArts gave the game in 1993.
+- **Steady frame rate** The flight view runs at a steady pace, so the game no longer slows down when many planes and bullets are on screen. By default 26.3 frames per second, which is the pace that LucasArts gave the game in 1993.
 - **Correct speed** The game measures the speed of the PC at start. That measurement is set to fit the frame rate, so the game is not held back and its timing stays right.
 - **Both editions** Works with the first edition (1988) and with the version in the LucasArts Air Combat Classics bundle (1993), which no longer asks for a password from the manual.
 
