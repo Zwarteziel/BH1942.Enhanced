@@ -1,3 +1,5 @@
+<img width="2560" height="1440" alt="BH1942-Enhanced 2026-12-03 20-55-05-03" src="https://github.com/user-attachments/assets/88bc9363-ec71-4990-9b1a-fba3c4a50ce0" />
+
 # Battlehawks 1942 Enhanced
 
 Version 0.1.19
