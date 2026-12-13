@@ -14,7 +14,9 @@
 static const char *gfx_names[] = {"vga", "ega", "cga", "tandy"};
 static const char gfx_letters[] = {'v', 'e', 'c', 't'};
 
-static void defaults(Config *c) { c->graphics = 0; c->detail = 0; }
+/* PC speaker sounds played with a softer FM tone on the AdLib by default:
+ * the original only has the speaker (and a Tandy path it never released) */
+static void defaults(Config *c) { c->graphics = 0; c->detail = 0; c->speaker = 1; }
 
 static void ini_write(FILE *f, const Config *c) {
     int g = c->graphics >= 0 && c->graphics < 4 ? c->graphics : 0;
