@@ -193,13 +193,9 @@ static void scan(Machine *m) {
  *     chequered and a sparse dither of white into the light cyan;
  *   2 subtle steps from near white into the game's sky colour;
  *   3 light at the horizon, deeper blue higher up.
- * Sky pixels change that are joined (side by side or one above the other)
- * to a row of at least 6 of them, in a stretch of at least 50: the cockpit
- * art has single sky-coloured pixels and small light patches, apart from
- * the view, while the sky between the lines of the
- * gunsight and around the planes belongs to the view (a row of 6 alone
- * left them in the game's sky colour). So do small pockets of sky shut in
- * by them, with the view on all four sides. Without a horizon in the picture
+ * Sky pixels change inside the 3D view: the box around the panes of
+ * sky and sea (stretches of at least 500 pixels). The cockpit art around
+ * it has sky-coloured pixels and light patches of its own. Without a horizon in the picture
  * the sky stays as it is. Only the picture changes, not the game. */
 #define SKY_RGBA 0xFFFFFF55u /* EGA light cyan 85,255,255 */
 #define SEA_RGBA 0xFFAA0000u /* EGA blue 0,0,170 */
@@ -260,71 +256,41 @@ static void sky_bands(Machine *m, uint32_t *px, int w, int h) {
     for (int i = 0; i < w * h; i += 7)
         if (px[i] == SKY_RGBA) sum += nx * (i % w) + ny * (i / w) + c;
     if (sum < 0) { nx = -nx; ny = -ny; c = -c; }
-    /* the sky of the view: rows of 6 sky pixels or more, and every sky
-     * pixel joined to them */
-    static uint8_t sky[320 * 200];
+    /* the 3D view: the box around every stretch of sky or sea of at least
+     * 500 pixels (the window panes between the struts). The cockpit art
+     * around it has sky-coloured pixels and light patches of its own
+     * (frosted side windows); inside the box every sky pixel is sky, also
+     * between the lines of the gunsight, the planes and the bullets. */
+    static uint8_t sky[320 * 200], mark[320 * 200];
     static int queue[320 * 200];
-    int qn = 0;
-    memset(sky, 0, sizeof sky);
-    for (int y = 0; y < h; y++) {
-        const uint32_t *row = px + y * w;
-        for (int x = 0; x < w;) {
-            if (row[x] != SKY_RGBA) { x++; continue; }
-            int e = x;
-            while (e < w && row[e] == SKY_RGBA) e++;
-            if (e - x >= 6) for (int i = x; i < e; i++) { sky[y * w + i] = 1; queue[qn++] = y * w + i; }
-            x = e;
-        }
-    }
-    /* each such stretch of sky as a whole; a small one (under 50 pixels) is
-     * the cockpit art (the light parts of the frosted side windows) */
-    static uint8_t mark[320 * 200];
     memset(mark, 0, sizeof mark);
-    int seeds = qn;
-    for (int s0 = 0; s0 < seeds; s0++) {
-        if (mark[queue[s0]]) continue;
-        int q0 = qn, qe = qn;
-        queue[qe++] = queue[s0]; mark[queue[s0]] = 1;
-        for (int q = q0; q < qe; q++) {
-            int i = queue[q], x = i % w, y = i / w;
-            int nb[4] = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
-            for (int k = 0; k < 4; k++)
-                if (nb[k] >= 0 && !mark[nb[k]] && px[nb[k]] == SKY_RGBA) { mark[nb[k]] = 1; queue[qe++] = nb[k]; }
-        }
-        for (int q = q0; q < qe; q++) sky[queue[q]] = qe - q0 >= 50;
-    }
-    qn = seeds;
-    /* small pockets of sky shut in by the gunsight or a plane, with the
-     * view (sky or sea) on all four sides within 16 pixels */
-    static uint8_t seen[320 * 200];
-    memcpy(seen, mark, sizeof seen);
+    int bx0 = w, by0 = h, bx1 = -1, by1 = -1;
     for (int i0 = 0; i0 < w * h; i0++) {
-        if (seen[i0] || px[i0] != SKY_RGBA) continue;
-        int q0 = qn, qe = qn;
-        queue[qe++] = i0; seen[i0] = 1;
-        long sx = 0, sy = 0;
-        for (int q = q0; q < qe; q++) {
+        uint32_t col = px[i0];
+        if (mark[i0] || (col != SKY_RGBA && col != SEA_RGBA)) continue;
+        int qe = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
+        queue[qe++] = i0; mark[i0] = 1;
+        for (int q = 0; q < qe; q++) {
             int i = queue[q], x = i % w, y = i / w;
-            sx += x; sy += y;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
             int nb[4] = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
             for (int k = 0; k < 4; k++)
-                if (nb[k] >= 0 && !seen[nb[k]] && px[nb[k]] == SKY_RGBA) { seen[nb[k]] = 1; queue[qe++] = nb[k]; }
+                if (nb[k] >= 0 && !mark[nb[k]] && px[nb[k]] == col) { mark[nb[k]] = 1; queue[qe++] = nb[k]; }
         }
-        int nq = qe - q0;
-        if (nq > 200) continue;
-        int cx = (int)(sx / nq), cy = (int)(sy / nq), ok = 1;
-        static const int dir[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int k = 0; k < 4 && ok; k++) {
-            int found = 0;
-            for (int t = 1; t <= 16 && !found; t++) {
-                int x = cx + dir[k][0] * t, y = cy + dir[k][1] * t;
-                if (x < 0 || x >= w || y < 0 || y >= h) break;
-                if (sky[y * w + x] == 1 || px[y * w + x] == SEA_RGBA) found = 1;
-            }
-            ok = found;
-        }
-        if (ok) for (int q = q0; q < qe; q++) sky[queue[q]] = 2;
+        if (qe < 500) continue;
+        if (x0 < bx0) bx0 = x0;
+        if (x1 > bx1) bx1 = x1;
+        if (y0 < by0) by0 = y0;
+        if (y1 > by1) by1 = y1;
     }
+    if (bx1 < 0) return;
+    memset(sky, 0, sizeof sky);
+    for (int y = by0; y <= by1; y++)
+        for (int x = bx0; x <= bx1; x++)
+            if (px[y * w + x] == SKY_RGBA) sky[y * w + x] = 1;
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
             if (!sky[y * w + x]) continue;
