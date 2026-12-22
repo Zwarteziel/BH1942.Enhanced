@@ -176,6 +176,10 @@ typedef struct GameInfo {
     /* touches up the finished picture of the 3D view (0xAABBGGRR pixels),
      * when Machine.post_fx is on (ini sky_bands=1); NULL = none */
     void (*post_render)(struct Machine *m, uint32_t *rgba, int w, int h);
+    /* 1 = call post_render in the 3D view also when Machine.post_fx is off
+     * (the profile looks at post_fx itself), e.g. for ground dots drawn in
+     * the picture; 0 = only with post_fx */
+    int post_always;
     /* the 16-colour modes (EGA 0Dh/0Eh/10h, VGA 12h): called for every frame
      * shown with the colour number (0-15) of every pixel in ci, and the 16
      * colours (0xAABBGGRR) the game set in pal, which the profile may change
