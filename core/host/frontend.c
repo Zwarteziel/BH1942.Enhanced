@@ -2035,7 +2035,7 @@ int main(int argc, char **argv) {
                         a->m->ground_dots = a->cfg.ground_dots;
                         ini_set(a->ini_path, "display", "ground_dots", a->cfg.ground_dots ? "1" : "0");
                         set_status(a, !a->cfg.ground_dots ? "Ground dots off (saved)" :
-                                      a->cfg.hires ? "Ground dots on (saved)" :
+                                      a->cfg.hires || !GAME.view ? "Ground dots on (saved)" :
                                       "Ground dots on (saved; they show in the high-resolution 3D view, Ctrl+F4)");
                         send_key(a, 0x1D, 0);
                     }
