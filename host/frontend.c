@@ -78,6 +78,7 @@ static void config_defaults(Config *cfg) {
     cfg->frame_rate = GAME.default_fps;
     cfg->frame_pacing = 1;
     cfg->sky_bands = 1;
+    cfg->ground_dots_sea = 1;
     cfg->pointer_speed = 1.0f;
     if (GAME.defaults) GAME.defaults(cfg);
 }
@@ -131,7 +132,17 @@ static void config_write(const char *path, const Config *c) {
     else
         fprintf(f, "; Higher gives a smoother 3D view.\n");
     fprintf(f, "mips=%g\n", c->mips);
-    if (GAME.default_fps > 0 && GAME.fps_help)
+    if (GAME.default_fps > 0 && GAME.fps_help && GAME.fps_by_clock)
+        fprintf(f, "%sframe_rate=%g\n"
+                   "; Fit the frame rate to the monitor, so that every frame stays on the\n"
+                   "; screen equally long and the picture moves evenly: the nearest rate that\n"
+                   "; divides the refresh rate and fits the game's own timer, which then runs\n"
+                   "; up to 2%% faster or slower so that every frame lasts the same number of\n"
+                   "; its ticks (60 on 60 and 120 Hz, 48 on 144 Hz). When the game cannot draw\n"
+                   "; that many (a busy sky), a lower rate until it can again. on or off (off:\n"
+                   "; exactly frame_rate)\n"
+                   "frame_pacing=%s\n", GAME.fps_help, c->frame_rate, c->frame_pacing ? "on" : "off");
+    else if (GAME.default_fps > 0 && GAME.fps_help)
         fprintf(f, "%sframe_rate=%g\n"
                    "; Fit the frame rate to the monitor, so that every frame stays on the\n"
                    "; screen equally long and the picture moves evenly: the nearest rate that\n"
@@ -165,7 +176,7 @@ static void config_write(const char *path, const Config *c) {
             "; Expert: pass your own command line to the game instead (e.g. %s)\n"
             "args=%s\n\n",
             GAME.sound_help ? GAME.sound_help : "; Sound: 1 (or adlib) = AdLib, speaker = PC speaker, 0 = off\n",
-            c->sound == 2 ? "sb" : c->sound == 3 ? "speaker" : (c->sound ? "adlib" : "off"), c->volume,
+            GAME.sound_on_off ? (c->sound ? "on" : "off") : c->sound == 2 ? "sb" : c->sound == 3 ? "speaker" : (c->sound ? "adlib" : "off"), c->volume,
             c->key_rate, c->key_delay, GAME.args_example ? GAME.args_example : "", c->args);
     } else fprintf(f,
         "; Joystick: auto (on when a gamepad or joystick is connected at start, or\n"
@@ -249,6 +260,11 @@ static void config_write(const char *path, const Config *c) {
         c->aspect, c->integer_only, ms, c->show_fps);
     if (GAME.view) fprintf(f, "%shires=%d\n", GAME.view_help ? GAME.view_help : "", c->hires);
     if (GAME.post_render) fprintf(f, "%ssky_bands=%d\n", GAME.post_help ? GAME.post_help : "", c->sky_bands);
+    if (GAME.dots_help) {
+        fprintf(f, "%sground_dots=%d\n", GAME.dots_help, c->ground_dots);
+        fprintf(f, "; Ground dots in a neat grid (0, default) or scattered at random around it (1)\nground_dots_randomize=%d\n", c->ground_dots_randomize);
+        fprintf(f, "; Ground dots on the sea and other water too (1, default), or only on land (0)\nground_dots_sea=%d\n", c->ground_dots_sea);
+    }
     fprintf(f, "\n");
     if (GAME.pad_style == PAD_ACTION) {
         /* games played on the keyboard: buttons are keys, the triggers too */
@@ -381,7 +397,7 @@ static void config_load(Config *cfg, const char *path) {
             else if (!strcmp(k, "mips")) { cfg->mips = atof(v); if (cfg->mips < 0.5) cfg->mips = 0.5; if (cfg->mips > 400) cfg->mips = 400; }
             else if (GAME.ini_read && GAME.ini_read(cfg, k, v)) { /* game-specific */ }
             else if (!strcmp(k, "joystick")) cfg->joystick = !strcmp(v, "on") || !strcmp(v, "1") ? 1 : (!strcmp(v, "off") || !strcmp(v, "0") ? 0 : -1);
-            else if (!strcmp(k, "sound")) cfg->sound = !SDL_strcasecmp(v, "sb") || !SDL_strcasecmp(v, "soundblaster") ? 2 : !SDL_strcasecmp(v, "adlib") ? 1 : !SDL_strcasecmp(v, "speaker") || !SDL_strcasecmp(v, "pc") || !SDL_strcasecmp(v, "pcspeaker") ? 3 : !SDL_strcasecmp(v, "off") ? 0 : atoi(v);
+            else if (!strcmp(k, "sound")) cfg->sound = !SDL_strcasecmp(v, "sb") || !SDL_strcasecmp(v, "soundblaster") ? 2 : !SDL_strcasecmp(v, "adlib") ? 1 : !SDL_strcasecmp(v, "speaker") || !SDL_strcasecmp(v, "pc") || !SDL_strcasecmp(v, "pcspeaker") ? 3 : !SDL_strcasecmp(v, "off") ? 0 : !SDL_strcasecmp(v, "on") ? 1 : atoi(v);
             else if (!strcmp(k, "volume")) cfg->volume = atoi(v);
             else if (!strcmp(k, "speaker")) cfg->speaker = !SDL_strcasecmp(v, "tandy") ? 2 : (!SDL_strcasecmp(v, "adlib") || !SDL_strcasecmp(v, "fm") ? 1 : 0);
             else if (!strcmp(k, "args")) snprintf(cfg->args, sizeof cfg->args, "%s", v);
@@ -401,6 +417,9 @@ static void config_load(Config *cfg, const char *path) {
             else if (!strcmp(k, "mouse_speed")) cfg->mouse_speed = (float)atof(v);
             else if (!strcmp(k, "show_fps")) cfg->show_fps = atoi(v);
             else if (!strcmp(k, "sky_bands")) cfg->sky_bands = atoi(v);
+            else if (!strcmp(k, "ground_dots")) cfg->ground_dots = atoi(v);
+            else if (!strcmp(k, "ground_dots_randomize")) cfg->ground_dots_randomize = atoi(v);
+            else if (!strcmp(k, "ground_dots_sea")) cfg->ground_dots_sea = atoi(v);
             else if (!strcmp(k, "shader")) cfg->shader = shader_from_str(v);
             else if (!strcmp(k, "monitor")) cfg->monitor = !SDL_strcasecmp(v, "ega") ? 1 : (!SDL_strcasecmp(v, "vga") ? 0 : -1);
             else if (!strcmp(k, "renderer")) cfg->renderer_sdl = !SDL_strcasecmp(v, "sdl");
@@ -587,6 +606,7 @@ typedef struct {
     uint64_t fps_frames;
     double tempo;          /* emulated time / real time over the last second */
     double tempo_emu0;
+    int tempo_paused;
     Uint64 fps_t0;
     CrtGL *gl;             /* OpenGL presentation (CRT shaders); NULL = SDL renderer */
     const char *shader_name;
@@ -595,6 +615,7 @@ typedef struct {
     int hires_told;        /* "not supported" message shown */
     double refresh;        /* monitor refresh rate (Hz), 0 unknown */
     int pace_n;            /* monitor frames per game frame, 0 = no pacing */
+    int pace_more;         /* of which added because the game cannot keep up (fps_by_clock) */
     double pace_rate;      /* frame rate given to the machine */
     double pace_wall, pace_emu, pace_avg;
     Uint64 refresh_check;
@@ -721,7 +742,7 @@ static void apply_rate(App *a) {
         int n = (int)(a->refresh / a->cfg.frame_rate + 0.5);
         if (n < 1) n = 1;
         double off = fabs(a->refresh / n / a->cfg.frame_rate - 1.0);
-        if (off <= 0.12) a->pace_n = n;   /* 27 on 60 Hz (30) and 30 on 100 Hz (33.3) are 11% off */
+        if (off <= 0.12 || GAME.fps_by_clock) a->pace_n = n;   /* 27 on 60 Hz (30) and 30 on 100 Hz (33.3) are 11% off */
         if (!a->pace_n && a->refresh_told != (int)a->refresh) {
             char msg[128];
             snprintf(msg, sizeof msg, "Frame pacing off: no frame rate near %g fits %.0f Hz", a->cfg.frame_rate, a->refresh);
@@ -729,6 +750,42 @@ static void apply_rate(App *a) {
             a->refresh_told = (int)a->refresh;
         }
     }
+    /* a game that moves by the clock and cannot draw its frames that fast
+     * (a busy sky at the CPU speed set) gets a lower rate that still divides
+     * the refresh rate: every frame stays on the screen equally long, and
+     * the picture moves evenly, if less often. Back up when the frames fit
+     * again with room to spare. */
+    if (GAME.fps_by_clock && a->pace_n) {
+        double w = machine_pace_work(a->m), step = 1e6 / a->refresh;
+        int cur = a->pace_n + a->pace_more, need = w > 0 ? (int)ceil(w * 1.05 / step) : 0;
+        if (need > cur) cur = need;
+        else if (cur > a->pace_n && w > 0 && w * 1.2 <= (cur - 1) * step) cur--;
+        int cap = (int)(a->refresh / 15);
+        if (cap < a->pace_n) cap = a->pace_n;
+        if (cur > cap) cur = cap;
+        if (cur < a->pace_n) cur = a->pace_n;
+        a->pace_more = cur - a->pace_n;
+        a->pace_n = cur;
+    }
+    /* Such a game counts the time in ticks of its own timer (SWOTL: 237 Hz).
+     * At 72 frames per second that is 3.3 ticks per frame: 3, 3 and 4 by
+     * turns, and the world moves by uneven steps (the fields tremble). So
+     * the rate goes to one with a whole number of ticks per frame, with the
+     * timer at most 2% faster or slower to make it fit exactly (60 frames,
+     * 4 ticks at 240 Hz; 48 on 144 Hz, 5 ticks), and the frames are locked
+     * to the ticks. No such rate within two steps: as before, unlocked. */
+    int lock = 0; double scale = 1.0;
+    if (GAME.fps_by_clock && a->pace_n && machine_in_3d(a->m)) {
+        double th = machine_timer_hz(a->m);
+        for (int n = a->pace_n; n <= a->pace_n + 2 && th > 30; n++) {
+            double fps = a->refresh / n;
+            int k = (int)(th / fps + 0.5);
+            if (k < 1) continue;
+            double sc = k * fps / th;
+            if (fabs(sc - 1.0) <= 0.02) { a->pace_n = n; lock = k; scale = sc; break; }
+        }
+    }
+    machine_set_tick_lock(a->m, scale, lock);
     double r = a->pace_n ? a->refresh / a->pace_n : a->cfg.frame_rate;
     if (r != a->pace_rate) { a->pace_rate = r; set_game_rate(a, r); }
 }
@@ -769,6 +826,13 @@ void host_toggle_monitor(void) {
     ini_set(a->ini_path, "display", "monitor", a->cfg.monitor ? "ega" : "vga");
     a->shader_name = NULL;
     set_status(a, a->cfg.monitor ? "EGA monitor (saved)" : "VGA monitor (saved)");
+}
+void host_warp_pointer(double fx, double fy) {
+    App *a = the_app;
+    if (!a || !GAME.mouse_absolute || a->dst.w <= 0 || !(SDL_GetWindowFlags(a->win) & SDL_WINDOW_MOUSE_FOCUS)) return;
+    float d = SDL_GetWindowPixelDensity(a->win);
+    if (d <= 0) d = 1;
+    SDL_WarpMouseInWindow(a->win, (float)((a->dst.x + fx * a->dst.w) / d), (float)((a->dst.y + fy * a->dst.h) / d));
 }
 void host_path(const char *name, char *out, size_t n) { snprintf(out, n, "%s%s", the_app ? the_app->base : "", name); }
 void host_ini_set_file(const char *name, const char *section, const char *key, const char *value) {
@@ -1308,7 +1372,10 @@ static void update_view(App *a) {
      * (forward on up and on centre), so that pushing the stick up brings
      * back the forward view after a view chosen on the keyboard */
     if (d + 1 != a->view_dir) {
-        if (a->view_dir) tap(a, 0, dir);
+        if (a->view_dir) {
+            int k = GAME.look ? GAME.look(a->m, d, dir) : dir;
+            if (k) tap(a, 0, k);
+        }
         a->view_dir = d + 1;
     }
 }
@@ -1584,6 +1651,35 @@ static int handle_arrow(App *a, SDL_Scancode sc, int down) {
     return 0;
 }
 
+/* a folder with the game's first program (GAME.exe), its name in any case */
+static int has_game(const char *dir) {
+    int n = 0, found = 0;
+    char **list = SDL_GlobDirectory(dir, NULL, SDL_GLOB_CASEINSENSITIVE, &n);
+    for (int i = 0; list && i < n && !found; i++)
+        for (int k = 0; k < 4 && GAME.exe[k] && !found; k++) if (!SDL_strcasecmp(list[i], GAME.exe[k])) found = 1;
+    SDL_free(list);
+    return found;
+}
+/* the game folder at or below root (at most "depth" levels down), shallow
+ * folders first: lets the program sit in the top folder of a GOG or Steam
+ * installation */
+static int find_game_below(const char *root, int depth, char *out, size_t outsz) {
+    if (has_game(root)) { snprintf(out, outsz, "%s", root); return 1; }
+    if (depth <= 0) return 0;
+    int n = 0, found = 0;
+    char **list = SDL_GlobDirectory(root, NULL, 0, &n);
+    for (int pass = 1; pass <= depth && !found; pass++)
+        for (int i = 0; list && i < n && !found; i++) {
+            char sub[1400]; SDL_PathInfo info;
+            if (list[i][0] == '.' || list[i][0] == '_') continue;
+            snprintf(sub, sizeof sub, "%s/%s", root, list[i]);
+            if (!SDL_GetPathInfo(sub, &info) || info.type != SDL_PATHTYPE_DIRECTORY) continue;
+            found = find_game_below(sub, pass - 1, out, outsz);
+        }
+    SDL_free(list);
+    return found;
+}
+
 static void build_args(App *a, char *out, size_t n, int have_pad) {
     int joy = a->cfg.joystick < 0 ? (have_pad || a->cfg.kb_flight) : a->cfg.joystick;
     a->game_joy = joy;
@@ -1636,7 +1732,22 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--gamedir") && i + 1 < argc) snprintf(a->cfg.gamedir, sizeof a->cfg.gamedir, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--mips") && i + 1 < argc) a->cfg.mips = atof(argv[++i]);
     }
-    if (!a->cfg.gamedir[0]) snprintf(a->cfg.gamedir, sizeof a->cfg.gamedir, "%s", a->base);
+    if (!a->cfg.gamedir[0]) {   /* the folder of this program, one of the three above it, or a
+                                 * folder up to four levels below it (GOG / Steam top folder) */
+        static const char *up[] = {"", "..", "../..", "../../.."};
+        int ok = 0;
+        snprintf(a->cfg.gamedir, sizeof a->cfg.gamedir, "%s", a->base);
+        for (size_t k = 0; k < sizeof up / sizeof up[0] && !ok; k++) {
+            char d[1300]; snprintf(d, sizeof d, "%s%s", a->base, up[k]);
+            if (has_game(d)) { snprintf(a->cfg.gamedir, sizeof a->cfg.gamedir, "%s", d); ok = 1; }
+        }
+        if (!ok) {
+            char b[1300], t[1300]; snprintf(b, sizeof b, "%s", a->base);
+            size_t bl = strlen(b);
+            while (bl > 1 && (b[bl - 1] == '/' || b[bl - 1] == '\\')) b[--bl] = 0;
+            if (find_game_below(b, 4, t, sizeof t)) snprintf(a->cfg.gamedir, sizeof a->cfg.gamedir, "%s", t);
+        }
+    }
     size_t gl = strlen(a->cfg.gamedir);
     while (gl > 1 && (a->cfg.gamedir[gl - 1] == '/' || a->cfg.gamedir[gl - 1] == '\\')) a->cfg.gamedir[--gl] = 0;
 
@@ -1737,9 +1848,15 @@ int main(int argc, char **argv) {
     if (a->gl) crtgl_set_monitor(a->gl, a->monitor_ega);
     if (a->gl && a->cfg.white_point > 0) crtgl_set_white_point(a->gl, (float)a->cfg.white_point);
     a->m->ips = a->cfg.mips;
+    /* a game that moves by the clock gets a lower frame rate when it cannot
+     * keep up, not a faster CPU (apply_rate) */
+    if (GAME.fps_by_clock) a->m->pace_boost = 1.0;
     set_game_rate(a, a->cfg.frame_rate);
     a->pace_rate = a->cfg.frame_rate;
     a->m->post_fx = a->cfg.sky_bands;
+    a->m->ground_dots = a->cfg.ground_dots;
+    a->m->dots_random = a->cfg.ground_dots_randomize;
+    a->m->dots_no_sea = !a->cfg.ground_dots_sea;
     a->m->typ_rate_hz = a->cfg.key_rate;
     a->m->typ_delay_us = a->cfg.key_delay * 1000.0;
     a->frame = calloc(640 * 480, 4);
@@ -1842,7 +1959,7 @@ int main(int argc, char **argv) {
                     break;
                 }
                 if ((sc == SDL_SCANCODE_F11 || sc == SDL_SCANCODE_F12) && (e.key.mod & SDL_KMOD_CTRL)) {
-                    if (down && a->cfg.frame_rate > 0) {
+                    if (down && a->cfg.frame_rate > 0 && !GAME.fps_by_clock) {
                         /* frames are paced: the frame rate is the game speed */
                         if (GAME.fps_step > 0) a->cfg.frame_rate += sc == SDL_SCANCODE_F12 ? GAME.fps_step : -GAME.fps_step;
                         else a->cfg.frame_rate = SDL_round(a->cfg.frame_rate * (sc == SDL_SCANCODE_F12 ? 1.1 : 1 / 1.1));
@@ -1907,6 +2024,19 @@ int main(int argc, char **argv) {
                         a->shader_name = NULL;
                         a->hires_told = 0;
                         set_status(a, a->cfg.hires ? "High-resolution 3D on (experimental, saved)" : "High-resolution 3D off (saved)");
+                        send_key(a, 0x1D, 0);
+                    }
+                    break;
+                }
+                /* Ctrl+D: ground dots on/off (games that draw them) */
+                if (sc == SDL_SCANCODE_D && (e.key.mod & SDL_KMOD_CTRL) && GAME.dots_help) {
+                    if (down && !e.key.repeat) {
+                        a->cfg.ground_dots = !a->cfg.ground_dots;
+                        a->m->ground_dots = a->cfg.ground_dots;
+                        ini_set(a->ini_path, "display", "ground_dots", a->cfg.ground_dots ? "1" : "0");
+                        set_status(a, !a->cfg.ground_dots ? "Ground dots off (saved)" :
+                                      a->cfg.hires ? "Ground dots on (saved)" :
+                                      "Ground dots on (saved; they show in the high-resolution 3D view, Ctrl+F4)");
                         send_key(a, 0x1D, 0);
                     }
                     break;
@@ -2079,6 +2209,10 @@ int main(int argc, char **argv) {
         }
         /* 3D frame rate: count the game's own frame-present calls */
         Uint64 tnow = SDL_GetTicks();
+        /* the speed leaves out the time a screen of the game profile's own
+         * (a journal) holds the game */
+        if (GAME.paused && GAME.paused(a->m)) { a->tempo_emu0 = a->m->time_us; a->tempo_paused = 1; }
+        else if (a->tempo_paused) { a->tempo_paused = 0; a->tempo_emu0 = a->m->time_us; a->fps_t0 = tnow; a->fps_frames = machine_frames(a->m); }
         if (tnow - a->fps_t0 >= 1000) {
             uint64_t f = machine_frames(a->m);
             double fps = (f - a->fps_frames) * 1000.0 / (double)(tnow - a->fps_t0);
@@ -2099,7 +2233,26 @@ int main(int argc, char **argv) {
             if (a->recording && tk > 11000) rec_toggle(a);
         }
         rec_tick(a);
+#ifdef CORE_DIAG_TIMING
+        Uint64 tp0 = SDL_GetPerformanceCounter();
+#endif
         present(a);
+#ifdef CORE_DIAG_TIMING
+        {   /* a diagnostic build: slow loops and the state, in timing-diag.log */
+            static FILE *df; static double emu_prev; static Uint64 n_loops;
+            if (!df) { char p[1200]; snprintf(p, sizeof p, "%stiming-diag.log", a->base); df = fopen(p, "w");
+                       if (df) fprintf(df, "wall_ms dt_ms run_ms present_ms emu_ms emu_step_ms ips load paused vmode audio_ms\n"); }
+            double pres = (SDL_GetPerformanceCounter() - tp0) / freq;
+            double emu_step = (a->m->time_us - emu_prev) / 1000.0; emu_prev = a->m->time_us;
+            n_loops++;
+            if (df && (dt > 0.020 || spent > 0.012 || pres > 0.012 || (n_loops % 500) == 0)) {
+                int q = a->audio ? SDL_GetAudioStreamQueued(a->audio) / (44100 * 4 / 1000) : -1;
+                fprintf(df, "%llu %.1f %.1f %.1f %.0f %.1f %.1f %.2f %d %02X %d\n", (unsigned long long)SDL_GetTicks(), dt * 1000, spent * 1000, pres * 1000,
+                        a->m->time_us / 1000.0, emu_step, a->m->ips, load_avg, GAME.paused ? GAME.paused(a->m) : 0, a->m->vmode, q);
+                fflush(df);
+            }
+        }
+#endif
         /* if vsync is not available, do not spin the CPU */
         double frame = (SDL_GetPerformanceCounter() - now) / freq;
         if (frame < 0.004) SDL_Delay(2);
