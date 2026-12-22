@@ -7,6 +7,7 @@
 #include "game.h"
 #include "icon.inc"
 #include "machine.h"
+#include "dots.h"
 
 /* Battlehawks asks for the graphics mode at start (E EGA, C CGA, V VGA or
  * MCGA, T Tandy) unless it is on the command line: "bh v". An extra "l"
@@ -240,10 +241,44 @@ static uint32_t band_colour(int mode, double d, int x, int y) {
     return rgb((int)(85 + (40 - 85) * t + 0.5), (int)(255 + (200 - 255) * t + 0.5), (int)(255 + (235 - 255) * t + 0.5));
 }
 
-static void sky_bands(Machine *m, uint32_t *px, int w, int h) {
-    if (w != 320 || h != 200) return;
-    if ((up_view || leaving) && look_up) label_up(px, w);
-    if (m->post_fx < 1 || m->post_fx > 3) return;
+/* the 3D view: the box around every stretch of sky or sea of at least
+ * 500 pixels (the window panes between the struts). The cockpit art
+ * around it has sky-coloured pixels and light patches of its own (frosted
+ * side windows); inside the box every sky pixel is sky, also between the
+ * lines of the gunsight, the planes and the bullets. 0 = none. */
+typedef struct { int x0, y0, x1, y1; } Box;
+static int view_box(const uint32_t *px, int w, int h, Box *b) {
+    static uint8_t mark[320 * 200];
+    static int queue[320 * 200];
+    memset(mark, 0, sizeof mark);
+    int bx0 = w, by0 = h, bx1 = -1, by1 = -1;
+    for (int i0 = 0; i0 < w * h; i0++) {
+        uint32_t col = px[i0];
+        if (mark[i0] || (col != SKY_RGBA && col != SEA_RGBA)) continue;
+        int qe = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
+        queue[qe++] = i0; mark[i0] = 1;
+        for (int q = 0; q < qe; q++) {
+            int i = queue[q], x = i % w, y = i / w;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+            int nb[4] = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
+            for (int k = 0; k < 4; k++)
+                if (nb[k] >= 0 && !mark[nb[k]] && px[nb[k]] == col) { mark[nb[k]] = 1; queue[qe++] = nb[k]; }
+        }
+        if (qe < 500) continue;
+        if (x0 < bx0) bx0 = x0;
+        if (x1 > bx1) bx1 = x1;
+        if (y0 < by0) by0 = y0;
+        if (y1 > by1) by1 = y1;
+    }
+    if (bx1 < 0) return 0;
+    b->x0 = bx0; b->y0 = by0; b->x1 = bx1; b->y1 = by1;
+    return 1;
+}
+
+static void sky_bands(Machine *m, uint32_t *px, int w, int h, const Box *box) {
     /* meeting points of sky and sea, along rows and columns */
     static float hx[4000], hy[4000];
     int n = 0;
@@ -276,37 +311,8 @@ static void sky_bands(Machine *m, uint32_t *px, int w, int h) {
     for (int i = 0; i < w * h; i += 7)
         if (px[i] == SKY_RGBA) sum += nx * (i % w) + ny * (i / w) + c;
     if (sum < 0) { nx = -nx; ny = -ny; c = -c; }
-    /* the 3D view: the box around every stretch of sky or sea of at least
-     * 500 pixels (the window panes between the struts). The cockpit art
-     * around it has sky-coloured pixels and light patches of its own
-     * (frosted side windows); inside the box every sky pixel is sky, also
-     * between the lines of the gunsight, the planes and the bullets. */
-    static uint8_t sky[320 * 200], mark[320 * 200];
-    static int queue[320 * 200];
-    memset(mark, 0, sizeof mark);
-    int bx0 = w, by0 = h, bx1 = -1, by1 = -1;
-    for (int i0 = 0; i0 < w * h; i0++) {
-        uint32_t col = px[i0];
-        if (mark[i0] || (col != SKY_RGBA && col != SEA_RGBA)) continue;
-        int qe = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
-        queue[qe++] = i0; mark[i0] = 1;
-        for (int q = 0; q < qe; q++) {
-            int i = queue[q], x = i % w, y = i / w;
-            if (x < x0) x0 = x;
-            if (x > x1) x1 = x;
-            if (y < y0) y0 = y;
-            if (y > y1) y1 = y;
-            int nb[4] = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
-            for (int k = 0; k < 4; k++)
-                if (nb[k] >= 0 && !mark[nb[k]] && px[nb[k]] == col) { mark[nb[k]] = 1; queue[qe++] = nb[k]; }
-        }
-        if (qe < 500) continue;
-        if (x0 < bx0) bx0 = x0;
-        if (x1 > bx1) bx1 = x1;
-        if (y0 < by0) by0 = y0;
-        if (y1 > by1) by1 = y1;
-    }
-    if (bx1 < 0) return;
+    static uint8_t sky[320 * 200];
+    int bx0 = box->x0, by0 = box->y0, bx1 = box->x1, by1 = box->y1;
     memset(sky, 0, sizeof sky);
     for (int y = by0; y <= by1; y++)
         for (int x = bx0; x <= bx1; x++)
@@ -317,6 +323,97 @@ static void sky_bands(Machine *m, uint32_t *px, int w, int h) {
             double d = nx * (x + 0.5) + ny * (y + 0.5) + c;
             if (d < 60) px[y * w + x] = band_colour(m->post_fx, d, x, y);
         }
+}
+
+/* Ground dots (pc/dots.h, ini ground_dots=1, an addition): points fixed on
+ * the sea that show the height above it when flying low. The sea is one flat
+ * colour, so nothing else shows the movement over it. The points are drawn
+ * in the picture as it is (320x200), on sea pixels inside the 3D view only,
+ * so planes, ships, bullets, the gunsight and the cockpit stay on top.
+ *
+ * The camera, as the game sets it for every frame (DS of the frame-present
+ * routine), world in inches, z up, the sea at 0:
+ *   position: x [b28e], y [b1fa], z [b29e], 32 bits each (also the camera
+ *             the game subtracts from every object before drawing it)
+ *   heading [b29c]: 0 = towards +x, growing towards -y (to the right)
+ *   pitch [a338]: 0x4000 level, more is the nose down (0x8000 straight down)
+ *   roll [a3cc]: growing is the right wing down
+ * The game projects as a camera with 160 pixels per unit sideways and 140
+ * up and down (the pixels are not square), centre (160, 81.4): that puts
+ * the horizon where the game draws it in every attitude tried, also rolled
+ * far over and pitched steeply. */
+typedef struct { int ok; double x, y, z, r[3], u[3], f[3]; } BhCam;
+static BhCam cam_shown;
+#define CAM_FX 160.0
+#define CAM_FY 140.0
+#define CAM_CX 160.0
+#define CAM_CY 81.4
+
+static uint16_t ds16(const uint8_t *d, unsigned o) { return d[o] | d[o + 1] << 8; }
+static int32_t ds32(const uint8_t *d, unsigned o) { return (int32_t)(ds16(d, o) | (uint32_t)ds16(d, o + 2) << 16); }
+
+static void read_cam(Machine *m, BhCam *c) {
+    c->ok = 0;
+    if (!m->present_ds) return;
+    const uint8_t *d = m->mem + ((uint32_t)m->present_ds << 4);
+    c->x = ds32(d, 0xb28e); c->y = ds32(d, 0xb1fa); c->z = ds32(d, 0xb29e);
+    double H = ds16(d, 0xb29c) * (3.14159265358979 / 32768), T = ((int)ds16(d, 0xa338) - 0x4000) * (3.14159265358979 / 32768),
+           R = ds16(d, 0xa3cc) * (3.14159265358979 / 32768);
+    /* heading, then the nose down by T, then the roll */
+    double f0[3] = {cos(H), -sin(H), 0}, r0[3] = {-sin(H), -cos(H), 0}, u0[3] = {0, 0, 1}, u1[3];
+    for (int i = 0; i < 3; i++) {
+        c->f[i] = f0[i] * cos(T) - u0[i] * sin(T);
+        u1[i] = u0[i] * cos(T) + f0[i] * sin(T);
+    }
+    for (int i = 0; i < 3; i++) {
+        c->r[i] = r0[i] * cos(R) - u1[i] * sin(R);
+        c->u[i] = u1[i] * cos(R) + r0[i] * sin(R);
+    }
+    c->ok = 1;
+}
+
+typedef struct { const BhCam *c; uint32_t *px; const uint8_t *mask; float dark; } DotCtx;
+static void dot_emit(void *v, double wx, double wy, double r, double alpha) {
+    DotCtx *d = v; const BhCam *c = d->c;
+    double dx = wx - c->x, dy = wy - c->y, dz = -c->z;
+    double zc = dx * c->f[0] + dy * c->f[1] + dz * c->f[2];
+    if (zc < 24) return;
+    double xc = dx * c->r[0] + dy * c->r[1] + dz * c->r[2], yc = dx * c->u[0] + dy * c->u[1] + dz * c->u[2];
+    float sx = (float)(CAM_CX + CAM_FX * xc / zc), sy = (float)(CAM_CY - CAM_FY * yc / zc);
+    if (sx < -4 || sy < -4 || sx > 324 || sy > 204) return;
+    dots_disc(d->px, 320, 320, 200, d->mask, sx, sy, (float)(r * CAM_FX / zc), (float)alpha, d->dark);
+}
+
+static void ground_dots(Machine *m, uint32_t *px, const Box *box) {
+    const BhCam *c = &cam_shown;
+    if (!c->ok || c->z <= 0) return;
+    static uint8_t mask[320 * 200];
+    memset(mask, 0, sizeof mask);
+    int any = 0;
+    for (int y = box->y0; y <= box->y1; y++)
+        for (int x = box->x0; x <= box->x1; x++)
+            if (px[y * 320 + x] == SEA_RGBA) mask[y * 320 + x] = 1, any = 1;
+    if (!any) return;
+    DotsCfg cfg;
+    dots_defaults(&cfg, 1.0 / 12);   /* the world is in inches */
+    /* twice as far apart and as large as in the high-resolution games: in
+     * 320x200 the points nearer together run into rays and a haze */
+    cfg.spacing *= 2; cfg.size *= 2;
+    if (!m->dots_random) cfg.jitter = 0;
+    DotCtx d = {c, px, mask, cfg.dark};
+    dots_ground(&cfg, c->x, c->y, c->z, dot_emit, &d);
+}
+
+/* the finished picture of the 3D view: sky bands, ground dots, the label
+ * of the up view */
+static void picture(Machine *m, uint32_t *px, int w, int h) {
+    if (w != 320 || h != 200) return;
+    if ((up_view || leaving) && look_up) label_up(px, w);
+    int bands = m->post_fx >= 1 && m->post_fx <= 3, dots = m->ground_dots && !m->dots_no_sea;
+    Box box;
+    if ((!bands && !dots) || !view_box(px, w, h, &box)) return;
+    if (bands) sky_bands(m, px, w, h, &box);
+    if (dots) ground_dots(m, px, &box);
 }
 
 /* Look up. The view code sets the camera for the down view (3) to the
@@ -390,9 +487,11 @@ static void label_up(uint32_t *px, int w) {
         }
 }
 
-/* every frame: the moment after leaving the up view runs out */
+/* every frame: the moment after leaving the up view runs out; the camera
+ * of the frame now going to the screen (ground dots) */
 static void frame_shown(Machine *m) {
     if (leaving && !--leaving) apply_up(m);
+    read_cam(m, &cam_shown);
 }
 
 /* the hat or right stick: up is 5, the up view */
@@ -413,10 +512,12 @@ const GameInfo GAME = {
     .icon = icon_px,
     .icon_size = icon_px_size,
     .look_keys = look_keys,
-    .post_render = sky_bands,
+    .post_render = picture,
+    .post_always = 1,
     .look = look,
     .key_filter = key_filter,
     .frame_shown = frame_shown,
+    .dots_help = "; Ground dots (an addition, not in the original): points fixed on the sea\n; that show your height above it when flying low. 1 = on, 0 = off (default).\n; Ctrl+D switches them during the game\n",
     .post_help = "; Bands of colour in the sky in the flight view: 1 = white at the horizon,\n; dithered into the sky with the 16 EGA colours (default), 2 = subtle steps\n; into the game's sky colour, 3 = light at the horizon and deeper blue higher\n; up, 0 = the game's single sky colour\n",
     .exe = {"BH.EXE", NULL},
     .files_hint = " and the FDAT and SCREENS folders",

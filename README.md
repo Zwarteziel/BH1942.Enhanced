@@ -2,7 +2,7 @@
 
 # Battlehawks 1942 Enhanced
 
-Version 0.1.23
+Version 0.1.24
 
 In 1988 Lucasfilm Games released **Battlehawks 1942**, the first of Lawrence
 Holland's World War II flight simulations. You fly for the US Navy or the
@@ -22,6 +22,7 @@ SDL3 handles the window, scaling, sound and controllers.
 
 _Graphics_
 - **Sky bands** The single-coloured sky gets bands near the horizon. You can choose between dithered or smoother looks, or the original sky.
+- **Ground dots** An addition, off by default: points fixed on the sea show your height and speed when you fly low over the one-coloured water. They are drawn only on the sea, behind planes, ships and the cockpit, in neat rows or scattered (`ground_dots_randomize=1`). Turn them on with `ground_dots=1` in the ini file or Ctrl+D during the game.
 - **CRT shader** The VGA mode of Battlehawks uses the 16 EGA colours, so by default the picture looks like an EGA monitor of the time, with the CRT shaders and colour emulation of DOSBox Staging 0.83. A VGA monitor can be chosen too.
 - **Display** Window or full screen, with the original 4:3 aspect ratio, and *sharp*, *nearest* or *linear* scaling.
 
@@ -61,6 +62,7 @@ choose the view: 8 forward, 4 left, 6 right, 2 back, 3 down.
 |---|---|
 | Alt+Enter or F11 | Full screen on/off |
 | F12 | Screenshot |
+| Ctrl+D | Ground dots on/off (saved) |
 | Ctrl+F1 | EGA / VGA monitor (saved) |
 | Ctrl+F6 | CRT shader on/off (saved) |
 | Ctrl+F7 / Ctrl+F8 | Make the stick response less / more curved (saved) |
