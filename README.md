@@ -2,7 +2,7 @@
 
 # Battlehawks 1942 Enhanced
 
-Version 0.1.24
+Version 0.1.25
 
 In 1988 Lucasfilm Games released **Battlehawks 1942**, the first of Lawrence
 Holland's World War II flight simulations. You fly for the US Navy or the

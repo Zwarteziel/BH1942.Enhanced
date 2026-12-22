@@ -335,7 +335,8 @@ static void sky_bands(Machine *m, uint32_t *px, int w, int h, const Box *box) {
  * routine), world in inches, z up, the sea at 0:
  *   position: x [b28e], y [b1fa], z [b29e], 32 bits each (also the camera
  *             the game subtracts from every object before drawing it)
- *   heading [b29c]: 0 = towards +x, growing towards -y (to the right)
+ *   heading [b29c]: 0 = towards +x, 0x4000 towards +y; growing is a turn to
+ *             the right (y lies to the right of x, seen from above)
  *   pitch [a338]: 0x4000 level, more is the nose down (0x8000 straight down)
  *   roll [a3cc]: growing is the right wing down
  * The game projects as a camera with 160 pixels per unit sideways and 140
@@ -360,7 +361,7 @@ static void read_cam(Machine *m, BhCam *c) {
     double H = ds16(d, 0xb29c) * (3.14159265358979 / 32768), T = ((int)ds16(d, 0xa338) - 0x4000) * (3.14159265358979 / 32768),
            R = ds16(d, 0xa3cc) * (3.14159265358979 / 32768);
     /* heading, then the nose down by T, then the roll */
-    double f0[3] = {cos(H), -sin(H), 0}, r0[3] = {-sin(H), -cos(H), 0}, u0[3] = {0, 0, 1}, u1[3];
+    double f0[3] = {cos(H), sin(H), 0}, r0[3] = {-sin(H), cos(H), 0}, u0[3] = {0, 0, 1}, u1[3];
     for (int i = 0; i < 3; i++) {
         c->f[i] = f0[i] * cos(T) - u0[i] * sin(T);
         u1[i] = u0[i] * cos(T) + f0[i] * sin(T);
@@ -396,9 +397,9 @@ static void ground_dots(Machine *m, uint32_t *px, const Box *box) {
     if (!any) return;
     DotsCfg cfg;
     dots_defaults(&cfg, 1.0 / 12);   /* the world is in inches */
-    /* twice as far apart and as large as in the high-resolution games: in
-     * 320x200 the points nearer together run into rays and a haze */
-    cfg.spacing *= 2; cfg.size *= 2;
+    /* three times as far apart and twice as large as in the high-resolution
+     * games: in 320x200 the points nearer together run into rays and a haze */
+    cfg.spacing *= 3; cfg.size *= 2;
     if (!m->dots_random) cfg.jitter = 0;
     DotCtx d = {c, px, mask, cfg.dark};
     dots_ground(&cfg, c->x, c->y, c->z, dot_emit, &d);
