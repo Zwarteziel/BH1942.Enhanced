@@ -60,6 +60,7 @@ static inline uint16_t rw_code(CPU *c, uint16_t s, uint16_t o) {
 static inline void wb(CPU *c, uint16_t s, uint16_t o, uint8_t v) {
     uint32_t a = cpu_lin(c, s, o);
     if (a - c->sh_lo < c->sh_len) c->sh_hook(c->host, c, a);
+    if (a - c->wo_lo < c->wo_len) c->wo_ip[a - c->wo_lo] = c->wo_tag ? c->wo_tag : c->op_cs == c->wo_cs ? c->op_ip : 0xFFFF;
     uint32_t d = a - c->wt_lo;
     if (d < c->wt_len) {
         c->wt_map[d] = 1;
@@ -72,6 +73,8 @@ static inline void ww(CPU *c, uint16_t s, uint16_t o, uint16_t v) {
     uint32_t a = cpu_lin(c, s, o);
     if (a < 0x9FFFF && o != 0xFFFF) {
         if (a - c->sh_lo < c->sh_len) c->sh_hook(c->host, c, a);
+        if (a - c->wo_lo < c->wo_len) c->wo_ip[a - c->wo_lo] = c->wo_tag ? c->wo_tag : c->op_cs == c->wo_cs ? c->op_ip : 0xFFFF;
+        if (a + 1 - c->wo_lo < c->wo_len) c->wo_ip[a + 1 - c->wo_lo] = c->wo_tag ? c->wo_tag : c->op_cs == c->wo_cs ? c->op_ip : 0xFFFF;
         uint32_t d = a - c->wt_lo;
         if (d < c->wt_len) {
             c->wt_map[d] = 1;
@@ -770,8 +773,17 @@ static void step(CPU *c) {
 
 void cpu_step(CPU *c) { step(c); }
 
+/* a 4096-bit filter of the hooks' addresses, so that most instructions
+ * need one test instead of a look through all the hooks */
+static void hook_filter(CPU *c) {
+    memset(c->hook_bits, 0, sizeof c->hook_bits);
+    int hn = c->hook_n ? c->hook_n : 8;
+    for (int k = 0; k < hn; k++)
+        if (c->hook_lin[k]) c->hook_bits[(c->hook_lin[k] >> 3) & 511] |= (uint8_t)(1 << (c->hook_lin[k] & 7));
+}
 int cpu_run(CPU *c, int n) {
     int i;
+    if (c->addr_hook) hook_filter(c);
     for (i = 0; i < n && !c->halted; i++) {
         c->inhibit_irq = 0;
         if (c->watch_lin | c->ret_lin) {
@@ -784,10 +796,12 @@ int cpu_run(CPU *c, int n) {
         }
         if (c->addr_hook) {
             uint32_t lin = ((uint32_t)c->s[CS] << 4) + c->ip;
-            int n = c->hook_n ? c->hook_n : 8;
-            for (int k = 0; k < n; k++)
-                if (lin == c->hook_lin[k]) { c->addr_hook(c->host, c, k); break; }
-            if (c->halted) break;   /* the hook makes the program wait here */
+            if (c->hook_bits[(lin >> 3) & 511] >> (lin & 7) & 1) {
+                int hn = c->hook_n ? c->hook_n : 8;
+                for (int k = 0; k < hn; k++)
+                    if (lin == c->hook_lin[k]) { c->addr_hook(c->host, c, k); hook_filter(c); break; }
+                if (c->halted) break;   /* the hook makes the program wait here */
+            }
         }
         if (c->bp_cs && c->s[CS] == c->bp_cs && (c->bp_map[c->ip >> 3] >> (c->ip & 7) & 1)) c->bp_hook(c->host, c);
         step(c);
