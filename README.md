@@ -2,7 +2,7 @@
 
 # Battlehawks 1942 Enhanced
 
-Version 0.1.22
+Version 0.1.23
 
 In 1988 Lucasfilm Games released **Battlehawks 1942**, the first of Lawrence
 Holland's World War II flight simulations. You fly for the US Navy or the
@@ -30,7 +30,7 @@ _Sound_
 - **Tandy sound** The game contains sound for the Tandy 1000 sound chip that was switched off before release. An experimental option switches it back on.
 
 _Gameplay_
-- **Steady frame rate** The flight view runs at a steady pace, so the game no longer slows down when many planes and bullets are on screen. By default 26.3 frames per second, which is the pace that LucasArts gave the game in 1993.
+- **Steady frame rate** The flight view runs at a steady pace, so the game no longer slows down when many planes and bullets are on screen. By default 30 frames per second, so that every frame stays on a 60, 120 or 144 Hz monitor equally long (on 144 Hz 28.8) and the picture moves evenly. The game moves equally fast at any of these rates. `frame_rate=26.3` gives the pace that LucasArts gave the game in 1993, which on a fast machine moved about 10% faster.
 - **Correct speed** The game measures the speed of the PC at start. That measurement is set to fit the frame rate, so the game is not held back and its timing stays right.
 - **Both editions** Works with the first edition (1988) and with the version in the LucasArts Air Combat Classics bundle (1993), which no longer asks for a password from the manual.
 

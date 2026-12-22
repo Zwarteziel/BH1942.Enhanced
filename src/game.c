@@ -124,13 +124,19 @@ static void tandy_sound(Machine *m) {
  * expects), stored in a byte. The first edition (1988) never reads it. The
  * Air Combat Classics edition (1993) uses it to hold the frame rate: each
  * frame lasts at least 236/estimate ticks of its 236.7 Hz timer: on a fast
- * machine (estimate 24) 9 ticks, 26.3 frames per second, the speed the
- * program holds by default (frame_rate=26.3). Both editions also scale one
+ * machine (estimate 24) 9 ticks, 26.3 frames per second. Both editions
+ * scale their steps per frame with the estimate, and one
  * per-mission value with it. With a steady frame rate (frame_rate > 0) the
  * estimate follows the frame rate, as Their Finest Hour's does: 24 (what a
  * fast machine measured) up to 26.3 frames per second, the frame rate itself
  * above that, so the game neither holds itself back nor counts in frames it
- * does not get. */
+ * does not get: from 26.3 frames per second up the game moves equally fast
+ * whatever the frame rate (147 units a frame at 28.8, 142 at 30). The
+ * program holds 30 by default (frame_rate=30): 2 refreshes on a 60 Hz
+ * monitor, 4 on 120 Hz, and on 144 Hz 28.8 (5); 26.3 does not fit a
+ * 60 Hz monitor, and moves about 10% faster than the estimate means
+ * (frames at 26.3 counted as 24), as the Classics edition did on a fast
+ * machine. */
 static const uint8_t sig_est[] = {0x83, 0xFB, 0x0A, 0x73, 0x0F, 0x8A, 0x87, 0, 0, 0xA2, 0, 0, 0xC6, 0x06, 0, 0, 0x01,
     0xEB, 0x0B, 0x90, 0xC6, 0x06, 0, 0, 0x03};
 static const uint8_t any_est[sizeof sig_est] = {0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0};
@@ -418,7 +424,7 @@ const GameInfo GAME = {
     .ega_monitor = 1,
     .args_example = "v, or v l for low resolution",
     .default_mips = 3,
-    .default_fps = 26.3,   /* the Classics edition's own pace on a fast machine: 236.7 Hz / 9 */
+    .default_fps = 30,     /* fits 60, 120 and (as 28.8) 144 Hz monitors; see frame_estimate */
     .defaults = defaults,
     .ini_write = ini_write,
     .ini_read = ini_read,
