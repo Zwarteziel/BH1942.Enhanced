@@ -2,7 +2,7 @@
 
 # Battlehawks 1942 Enhanced
 
-Version 0.1.21
+Version 0.1.22
 
 In 1988 Lucasfilm Games released **Battlehawks 1942**, the first of Lawrence
 Holland's World War II flight simulations. You fly for the US Navy or the
@@ -38,6 +38,7 @@ _Controls_
 - **Gamepad and flight sticks** Play with a modern controller or a traditional joystick, also through a USB gameport adapter. The joystick calibration of the 1993 edition is answered for you.
 - **Keyboard flying** The arrow keys drive a smooth virtual joystick while you fly. `keyboard_flight=classic` gives the game's own keyboard control.
 - **Look around** The right stick or the hat of a flight stick switches between the views to the sides, the rear and forward.
+- **Look up** An addition: the game has no up view, only a down view (3). Keypad 5 (or the number key 5), or the hat or right stick pushed up, looks straight up, as the down view looks straight down, with the game's own camera, so planes above you are drawn as in any other view. The panel says UP. A gamepad or flight stick button can be given it in the ini file (`KP5`). `look_up=0` in the ini file gives the old behaviour (5 looks left, hat up looks forward).
 - **Menus** A push of the stick moves the selection one step, like a key, instead of racing through the menu.
 
 All these changes can be turned on or off in the ini file or with hotkeys.

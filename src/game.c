@@ -16,7 +16,12 @@ static const char gfx_letters[] = {'v', 'e', 'c', 't'};
 
 /* PC speaker sounds played with a softer FM tone on the AdLib by default:
  * the original only has the speaker (and a Tandy path it never released) */
-static void defaults(Config *c) { c->graphics = 0; c->detail = 0; c->speaker = 1; }
+static int look_up = 1;         /* ini look_up: keypad 5 and the hat up look up */
+static int up_view, leaving;    /* the up view (below) */
+static void apply_up(struct Machine *m);
+static void label_up(uint32_t *px, int w);
+
+static void defaults(Config *c) { c->graphics = 0; c->detail = 0; c->speaker = 1; look_up = 1; }
 
 static void ini_write(FILE *f, const Config *c) {
     int g = c->graphics >= 0 && c->graphics < 4 ? c->graphics : 0;
@@ -26,11 +31,17 @@ static void ini_write(FILE *f, const Config *c) {
         "graphics=%s\n"
         "; Low-resolution mode: 0 or 1. Half the horizontal detail; meant for\n"
         "; slow computers, where it makes the game less jerky.\n"
-        "lowres=%d\n", c->graphics < 0 ? "ask" : gfx_names[g], c->detail == 1);
+        "lowres=%d\n"
+        "; Look up (an addition: the game has no up view) with 5 (keypad or the\n"
+        "; number keys) and the hat or right stick pushed up: straight up, as the\n"
+        "; game's own down view (3) looks straight down. 1 = on (default), 0 = 5\n"
+        "; looks left and hat up looks forward, as before\n"
+        "look_up=%d\n", c->graphics < 0 ? "ask" : gfx_names[g], c->detail == 1, look_up);
 }
 
 static int ini_read(Config *c, const char *k, const char *v) {
     if (!strcmp(k, "lowres")) { c->detail = atoi(v) != 0; return 1; }
+    if (!strcmp(k, "look_up")) { look_up = atoi(v) != 0; return 1; }
     if (strcmp(k, "graphics")) return 0;
     c->graphics = 0;
     if (!strcasecmp(v, "ask")) c->graphics = -1;
@@ -171,6 +182,7 @@ static void classics_calibration(Machine *m) {
 static void scan(Machine *m) {
     classics_calibration(m);
     frame_estimate(m);
+    apply_up(m);
     if (m->spk_mode == 2) tandy_sound(m);
     int vga = m->vmode == 0x13;
     const uint8_t *sig = vga ? sig_vga : sig_ega, *any = vga ? any_vga : any_ega;
@@ -223,7 +235,9 @@ static uint32_t band_colour(int mode, double d, int x, int y) {
 }
 
 static void sky_bands(Machine *m, uint32_t *px, int w, int h) {
-    if (w != 320 || h != 200 || m->post_fx < 1 || m->post_fx > 3) return;
+    if (w != 320 || h != 200) return;
+    if ((up_view || leaving) && look_up) label_up(px, w);
+    if (m->post_fx < 1 || m->post_fx > 3) return;
     /* meeting points of sky and sea, along rows and columns */
     static float hx[4000], hy[4000];
     int n = 0;
@@ -299,6 +313,88 @@ static void sky_bands(Machine *m, uint32_t *px, int w, int h) {
         }
 }
 
+/* Look up. The view code sets the camera for the down view (3) to the
+ * aircraft's heading, no roll and the pitch 0x8000: straight down (0x4000
+ * is level). The up view is the down view with 0 there: straight up, the
+ * game's own camera, so planes above are drawn as in any other view. */
+static const uint8_t sig_down[] = {0xA1, 0, 0, 0xA3, 0, 0, 0xA1, 0, 0, 0xA3, 0, 0, 0xC7, 0x06, 0, 0, 0x00, 0x00, 0xEB, 0x84,
+                                   0xC7, 0x06, 0, 0, 0x00, 0x80, 0xEB, 0xF0};
+static const uint8_t any_down[sizeof sig_down] = {0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0,
+                                                  0, 0, 1, 1, 0, 1, 0, 0};
+#define DOWN_PITCH 25          /* the high byte of 0x8000 in it */
+static uint32_t down_at;
+/* up_view: 1 = the down view looks up; leaving: frames left of that after
+ * leaving it for another view */
+
+static void apply_up(Machine *m) {
+    size_t n = sizeof sig_down;
+    uint32_t a = down_at;
+    if (!a || !machine_sig_match(m->mem + a, sig_down, any_down, n) ||
+        (m->mem[a + DOWN_PITCH] != 0x80 && m->mem[a + DOWN_PITCH] != 0x00)) {
+        down_at = a = 0;
+        for (uint32_t p = 0x500; p < 0xA0000 - n; p++)
+            if (m->mem[p] == 0xA1 && machine_sig_match(m->mem + p, sig_down, any_down, n) &&
+                (m->mem[p + DOWN_PITCH] == 0x80 || m->mem[p + DOWN_PITCH] == 0x00)) { down_at = a = p; break; }
+        if (!a) return;
+    }
+    m->mem[a + DOWN_PITCH] = (up_view || leaving) && look_up ? 0x00 : 0x80;
+}
+
+/* Keys as the game gets them, from the keyboard, the hat or a button:
+ * 5 (the number key or keypad 5, which the game takes as a second left
+ * view) is the up view: the down view (3), looking up. 3 looks down again;
+ * the other view keys choose the game's own views, and the down view keeps
+ * looking up a moment longer (until the game has switched), so it does not
+ * flash down on the way. */
+static int key_filter(Machine *m, int sc, int ext, int down) {
+    static int inject;
+    if (inject || ext || !look_up || !machine_in_3d(m)) return 0;
+    if (sc == 0x06 || sc == 0x4C) {
+        if (down) { up_view = 1; leaving = 0; apply_up(m); }
+        inject = 1; machine_key(m, 0x04, 0, down); inject = 0;
+        return 1;
+    }
+    if (!down) return 0;
+    if (sc == 0x04 || sc == 0x51) { up_view = 0; leaving = 0; apply_up(m); }
+    else if ((sc >= 0x02 && sc <= 0x0A) || (sc >= 0x47 && sc <= 0x52 && sc != 0x4A && sc != 0x4E)) {
+        if (up_view) { up_view = 0; leaving = 8; }
+    }
+    return 0;
+}
+
+/* The panel's view label (6 rows of white letters on grey under the
+ * windscreen) says DOWN; while looking up it says UP, in the same letters.
+ * Only where the game's own DOWN is on the screen. */
+static const char *const lbl_down[6] = {
+    "11110001110011000110110011", "11011011011011000110111011", "11011011011011010110111111",
+    "11011011011001111100110111", "11011011011001101100110011", "11110001110000101000110011" };
+static const char *const lbl_up[6] = {
+    "11011011110", "11011011011", "11011011011", "11011011110", "11011011000", "01110011000" };
+#define LBL_X 143
+#define LBL_Y 116
+#define GREY_RGBA 0xFF555555u
+static void label_up(uint32_t *px, int w) {
+    for (int r = 0; r < 6; r++)
+        for (int x = 0; x < 26; x++)
+            if (px[(LBL_Y + r) * w + LBL_X + x] != (lbl_down[r][x] == '1' ? 0xFFFFFFFFu : GREY_RGBA)) return;
+    for (int r = 0; r < 6; r++)
+        for (int x = 0; x < 26; x++) {
+            int u = x - 7;
+            px[(LBL_Y + r) * w + LBL_X + x] = u >= 0 && u < 11 && lbl_up[r][u] == '1' ? 0xFFFFFFFFu : GREY_RGBA;
+        }
+}
+
+/* every frame: the moment after leaving the up view runs out */
+static void frame_shown(Machine *m) {
+    if (leaving && !--leaving) apply_up(m);
+}
+
+/* the hat or right stick: up is 5, the up view */
+static int look(Machine *m, int dir, int key) {
+    (void)m;
+    return look_up && dir == 3 ? 0x06 : key;
+}
+
 /* Battlehawks looks around with the number keys: 8 forward (9 forward
  * without the gunsight), 2 back, 3 down, 4 (and 5) left, 6 (and 7) right;
  * 1 is no view. The right stick and the hat: left and right (also
@@ -312,6 +408,9 @@ const GameInfo GAME = {
     .icon_size = icon_px_size,
     .look_keys = look_keys,
     .post_render = sky_bands,
+    .look = look,
+    .key_filter = key_filter,
+    .frame_shown = frame_shown,
     .post_help = "; Bands of colour in the sky in the flight view: 1 = white at the horizon,\n; dithered into the sky with the 16 EGA colours (default), 2 = subtle steps\n; into the game's sky colour, 3 = light at the horizon and deeper blue higher\n; up, 0 = the game's single sky colour\n",
     .exe = {"BH.EXE", NULL},
     .files_hint = " and the FDAT and SCREENS folders",
