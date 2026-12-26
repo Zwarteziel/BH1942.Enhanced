@@ -22,7 +22,7 @@ SDL3 handles the window, scaling, sound and controllers.
 
 _Graphics_
 - **Sky bands** The single-coloured sky gets bands near the horizon. You can choose between dithered or smoother looks, or the original sky.
-- **Ground dots** An addition, off by default: points fixed on the sea show your height and speed when you fly low over the one-coloured water. They are drawn only on the sea, behind planes, ships and the cockpit, in neat rows or scattered (`ground_dots_randomize=1`). Turn them on with `ground_dots=1` in the ini file or Ctrl+D during the game.
+- **Ground dots** An addition, off by default: points fixed on the sea show your height and speed when you fly low over the one-coloured water. They are drawn only on the sea, behind planes, ships and the cockpit, in neat rows or scattered (`ground_dots_randomize=1`). Turn them on with `ground_dots=1` in the ini file or Ctrl+D during the game. `ground_dots_spacing` sets the distance between them (360 feet by default, 80 to 2000).
 - **CRT shader** The VGA mode of Battlehawks uses the 16 EGA colours, so by default the picture looks like an EGA monitor of the time, with the CRT shaders and colour emulation of DOSBox Staging 0.83. A VGA monitor can be chosen too.
 - **Display** Window or full screen, with the original 4:3 aspect ratio, and *sharp*, *nearest* or *linear* scaling.
 

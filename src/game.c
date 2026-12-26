@@ -400,6 +400,7 @@ static void ground_dots(Machine *m, uint32_t *px, const Box *box) {
     /* three times as far apart and twice as large as in the high-resolution
      * games: in 320x200 the points nearer together run into rays and a haze */
     cfg.spacing *= 3; cfg.size *= 2;
+    if (m->dots_spacing > 0) cfg.spacing = m->dots_spacing * 12.0;
     if (!m->dots_random) cfg.jitter = 0;
     DotCtx d = {c, px, mask, cfg.dark};
     dots_ground(&cfg, c->x, c->y, c->z, dot_emit, &d);
@@ -519,6 +520,7 @@ const GameInfo GAME = {
     .key_filter = key_filter,
     .frame_shown = frame_shown,
     .dots_help = "; Ground dots (an addition, not in the original): points fixed on the sea\n; that show your height above it when flying low. 1 = on, 0 = off (default).\n; Ctrl+D switches them during the game\n",
+    .dots_spacing = 360,
     .post_help = "; Bands of colour in the sky in the flight view: 1 = white at the horizon,\n; dithered into the sky with the 16 EGA colours (default), 2 = subtle steps\n; into the game's sky colour, 3 = light at the horizon and deeper blue higher\n; up, 0 = the game's single sky colour\n",
     .exe = {"BH.EXE", NULL},
     .files_hint = " and the FDAT and SCREENS folders",
