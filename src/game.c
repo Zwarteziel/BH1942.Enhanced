@@ -8,6 +8,10 @@
 #include "icon.inc"
 #include "machine.h"
 #include "dots.h"
+#include "bh.h"
+#include "sprites.h"
+#include "bh_menu.h"
+#include "host.h"
 
 /* Battlehawks asks for the graphics mode at start (E EGA, C CGA, V VGA or
  * MCGA, T Tandy) unless it is on the command line: "bh v". An extra "l"
@@ -17,12 +21,17 @@ static const char gfx_letters[] = {'v', 'e', 'c', 't'};
 
 /* PC speaker sounds played with a softer FM tone on the AdLib by default:
  * the original only has the speaker (and a Tandy path it never released) */
+static int engine_fix = 1;      /* ini engine_sound_fix: see speaker_voice */
 static int look_up = 1;         /* ini look_up: keypad 5 and the hat up look up */
 static int up_view, leaving;    /* the up view (below) */
 static void apply_up(struct Machine *m);
 static void label_up(uint32_t *px, int w);
 
-static void defaults(Config *c) { c->graphics = 0; c->detail = 0; c->speaker = 1; look_up = 1; }
+static void defaults(Config *c) { c->graphics = 0; c->detail = 0; c->speaker = 1; look_up = 1; c->hires = 4; engine_fix = 1;
+    /* LB, RB and the d-pad to the left: the gun sight, the speed brakes, the
+     * replay; the core has the rudder and the map there, which this game does not have */
+    strcpy(c->pad[9], "G"); strcpy(c->pad[10], "B"); strcpy(c->pad[13], "R");
+}
 
 static void ini_write(FILE *f, const Config *c) {
     int g = c->graphics >= 0 && c->graphics < 4 ? c->graphics : 0;
@@ -37,12 +46,22 @@ static void ini_write(FILE *f, const Config *c) {
         "; number keys) and the hat or right stick pushed up: straight up, as the\n"
         "; game's own down view (3) looks straight down. 1 = on (default), 0 = 5\n"
         "; looks left and hat up looks forward, as before\n"
-        "look_up=%d\n", c->graphics < 0 ? "ask" : gfx_names[g], c->detail == 1, look_up);
+        "look_up=%d\n"
+        "; Aircraft, ships and smoke in the high-resolution 3D view (hires): 0 = as\n"
+        "; the game draws them, 1 = at the high resolution, 2 = also with smoothed\n"
+        "; edges (default)\n"
+        "hires_aircraft=%d\n"
+        "; Keep the engine running while other sounds play (an addition; only with\n"
+        "; speaker=adlib): 1 = on (default), 0 = every shot cuts the engine off for a\n"
+        "; moment, as in the original, where the PC speaker has only one voice\n"
+        "engine_sound_fix=%d\n", c->graphics < 0 ? "ask" : gfx_names[g], c->detail == 1, look_up, hires_aircraft, engine_fix);
 }
 
 static int ini_read(Config *c, const char *k, const char *v) {
     if (!strcmp(k, "lowres")) { c->detail = atoi(v) != 0; return 1; }
     if (!strcmp(k, "look_up")) { look_up = atoi(v) != 0; return 1; }
+    if (!strcmp(k, "engine_sound_fix")) { engine_fix = atoi(v) != 0; return 1; }
+    if (!strcmp(k, "hires_aircraft")) { int n = atoi(v); hires_aircraft = n < 0 ? 0 : n > 2 ? 2 : n; return 1; }
     if (strcmp(k, "graphics")) return 0;
     c->graphics = 0;
     if (!strcasecmp(v, "ask")) c->graphics = -1;
@@ -186,7 +205,72 @@ static void classics_calibration(Machine *m) {
         if (m->mem[a] == 'C' && !memcmp(m->mem + a, ask, sizeof ask - 1)) { m->joy_autocal = 2; return; }
 }
 
+/* The engine keeps running (ini engine_sound_fix, an addition; only with
+ * speaker=adlib). The speaker has one voice: the sound driver gives every
+ * sound a priority, the engine the lowest, and a shot, of your own or of any
+ * aircraft within 4 miles, takes the speaker for 0.16 s, three times a second
+ * in a fight. An AdLib has nine voices: here the engine gets one of its own
+ * (channel 8), which goes on with its last tone while the driver holds the
+ * engine back, and the other sounds stay on the core's channel 9.
+ * The driver's data (its segment is in the timer handler): the sound being
+ * played at 4 and the one held back at 8, both as number * 4; 0 = none. Two
+ * bytes of the game, tested with cmp es:[..],0, silence everything: the pause
+ * and the key S. */
+#define ENGINE (12 * 4)
+static int eng_fb = -1;              /* the note that sounds on channel 8; -1 = none */
+static double eng_seen, eng_called;  /* when the driver last had the engine; the last call */
+
+static void engine_off(Machine *m) {
+    if (eng_fb >= 0) machine_opl_write(m, 0xB7, (uint8_t)(eng_fb >> 8 & 0x1F));
+    eng_fb = -1;
+}
+
+static int speaker_voice(Machine *m, int pit) {
+    static const uint8_t isr[] = {0x50, 0x53, 0x52, 0x1E, 0x06, 0x56, 0xB8};
+    static uint32_t known, data, mute[2];
+    if (pit < 0) { eng_fb = -1; known = 0; return 0; }   /* the core has reset the chip, or does not play on it */
+    eng_called = m->time_us;
+    uint32_t h = (uint32_t)(m->mem[0x22] | m->mem[0x23] << 8) * 16 + (m->mem[0x20] | m->mem[0x21] << 8);
+    if (h != known) {
+        known = h; data = 0;
+        if (h < 0x500 || h + 0x200 >= 0xA0000 || memcmp(m->mem + h, isr, sizeof isr)) { engine_off(m); return 0; }
+        const uint8_t *c = m->mem + h;
+        if (c[11] != 0x2E || c[12] != 0xA1) { engine_off(m); return 0; }       /* mov ax,cs:[..]: the game's data segment */
+        uint32_t cs = (uint32_t)(m->mem[0x22] | m->mem[0x23] << 8) * 16, at = cs + (uint32_t)(c[13] | c[14] << 8);
+        uint32_t ds = (uint32_t)(m->mem[at] | m->mem[at + 1] << 8) * 16;
+        int n = 0;
+        for (int i = 0x40; i < 0x1F0 && n < 2; i++)
+            if (c[i] == 0x26 && c[i + 1] == 0x80 && c[i + 2] == 0x3E && c[i + 5] == 0) mute[n++] = ds + (uint32_t)(c[i + 3] | c[i + 4] << 8);
+        uint32_t dd = (uint32_t)(c[7] | c[8] << 8) * 16;
+        if (n == 2 && mute[0] < 0xA0000 && mute[1] < 0xA0000 && dd + 16 < 0xA0000) data = dd;
+    }
+    if (!data || !engine_fix || m->mem[mute[0]] || m->mem[mute[1]]) { engine_off(m); return 0; }
+    int now = m->mem[data + 4] | m->mem[data + 5] << 8, held = m->mem[data + 8] | m->mem[data + 9] << 8;
+    if (now == ENGINE || held == ENGINE) eng_seen = m->time_us;
+    else if (m->time_us - eng_seen > 25000) engine_off(m);   /* (between two sounds the driver has neither for a moment) */
+    if (now != ENGINE) return 0;
+    unsigned count = m->pit_reload[2];
+    if (count == 1) { engine_off(m); return 1; }
+    if (!pit || !count) return 1;
+    double f = 1193182.0 / count, fn = f * 1048576.0 / 49716.0;
+    if (f < 20 || f > 6000) { engine_off(m); return 1; }
+    int block = 0;
+    while (fn >= 1023.5 && block < 7) { fn /= 2; block++; }
+    int fb = block << 10 | (int)(fn + 0.5);
+    if (fb == eng_fb) return 1;
+    if (eng_fb < 0) {   /* the instrument the core uses for low tones */
+        static const uint8_t regs[][2] = {{0x31, 0x21}, {0x51, 0x08}, {0x71, 0xF0}, {0x91, 0x0F}, {0xF1, 0x00},
+            {0x34, 0x21}, {0x54, 0x00}, {0x74, 0xF0}, {0x94, 0x0F}, {0xF4, 0x00}, {0xC7, 0x08}};
+        for (size_t i = 0; i < sizeof regs / sizeof regs[0]; i++) machine_opl_write(m, regs[i][0], regs[i][1]);
+    }
+    machine_opl_write(m, 0xA7, (uint8_t)(fb & 0xFF));
+    machine_opl_write(m, 0xB7, (uint8_t)(0x20 | fb >> 8));
+    eng_fb = fb;
+    return 1;
+}
+
 static void scan(Machine *m) {
+    if (eng_fb >= 0 && m->time_us - eng_called > 200000) engine_off(m);   /* the driver has stopped */
     classics_calibration(m);
     frame_estimate(m);
     apply_up(m);
@@ -222,7 +306,7 @@ static void scan(Machine *m) {
 
 static uint32_t rgb(int r, int g, int b) { return 0xFF000000u | (uint32_t)b << 16 | (uint32_t)g << 8 | (uint32_t)r; }
 
-static uint32_t band_colour(int mode, double d, int x, int y) {
+uint32_t bh_sky_colour(int mode, double d, int x, int y) {
     static const uint8_t edge[] = {3, 6, 9, 13, 18, 24, 31, 41, 54};
     if (mode == 1) {
         if (d < 4) return WHITE_RGBA;
@@ -321,7 +405,7 @@ static void sky_bands(Machine *m, uint32_t *px, int w, int h, const Box *box) {
         for (int x = 0; x < w; x++) {
             if (!sky[y * w + x]) continue;
             double d = nx * (x + 0.5) + ny * (y + 0.5) + c;
-            if (d < 60) px[y * w + x] = band_colour(m->post_fx, d, x, y);
+            if (d < 60) px[y * w + x] = bh_sky_colour(m->post_fx, d, x, y);
         }
 }
 
@@ -452,8 +536,13 @@ static void apply_up(Machine *m) {
  * looking up a moment longer (until the game has switched), so it does not
  * flash down on the way. */
 static int key_filter(Machine *m, int sc, int ext, int down) {
-    static int inject;
-    if (inject || ext || !look_up || !machine_in_3d(m)) return 0;
+    static int inject, alt;
+    if (inject) return 0;
+    /* ALT+P, the pause of the later games and of the START button: this game
+     * takes only P, without ALT */
+    if (sc == 0x38) alt = down;
+    if (sc == 0x19 && !ext && down && alt) { inject = 1; machine_key(m, 0x38, 0, 0); inject = 0; alt = 0; }
+    if (ext || !look_up || !machine_in_3d(m)) return 0;
     if (sc == 0x06 || sc == 0x4C) {
         if (down) { up_view = 1; leaving = 0; apply_up(m); }
         inject = 1; machine_key(m, 0x04, 0, down); inject = 0;
@@ -508,6 +597,16 @@ static int look(Machine *m, int dir, int key) {
  * diagonally) to the sides, down to the rear, up and centre forward. */
 static const int look_keys[9] = {0x07, 0x07, 0x09, 0x05, 0x05, 0x05, 0x03, 0x07, 0x09};
 
+extern const GameView bh_view;
+
+/* monitor=auto: the EGA monitor shows 200 lines, too few for the
+ * high-resolution view (thin wings fall between them); the VGA monitor shows
+ * 400. So VGA with that view, and EGA, as the game was mostly played, without */
+static int monitor_ega(Machine *m) {
+    const Config *c = host_config();
+    return !m->hires || c->graphics > 0 || c->detail == 1;
+}
+
 const GameInfo GAME = {
     .name = "Battlehawks 1942 Enhanced",
     .short_name = "bh1942",
@@ -519,6 +618,12 @@ const GameInfo GAME = {
     .look = look,
     .key_filter = key_filter,
     .frame_shown = frame_shown,
+    .view = &bh_view,
+    .view_help = "; High-resolution 3D view (needs graphics=vga; Ctrl+F4 switches it): the\n; horizon, aircraft, ships and smoke are drawn at 2, 3 or 4 times the\n; resolution; the cockpit stays as it is. 4 = 1280x800 (default), 0 = off: as\n; the game draws it, on an EGA monitor (with monitor=auto)\n",
+    .menu = bh_menu,
+    .menu_theme = "ice",
+    .menu_custom = bh_menu_custom,
+    .menu_actions = bh_menu_actions,
     .dots_help = "; Ground dots (an addition, not in the original): points fixed on the sea\n; that show your height above it when flying low. 1 = on, 0 = off (default).\n; Ctrl+D switches them during the game\n",
     .dots_spacing = 360,
     .post_help = "; Bands of colour in the sky in the flight view: 1 = white at the horizon,\n; dithered into the sky with the 16 EGA colours (default), 2 = subtle steps\n; into the game's sky colour, 3 = light at the horizon and deeper blue higher\n; up, 0 = the game's single sky colour\n",
@@ -526,6 +631,8 @@ const GameInfo GAME = {
     .files_hint = " and the FDAT and SCREENS folders",
     .original = "Battlehawks 1942 (1988)",
     .ega_monitor = 1,
+    .monitor_ega = monitor_ega,
+    .monitor_auto = "mostly played (ega), but vga with\n; the high-resolution 3D view (hires)",
     .args_example = "v, or v l for low resolution",
     .default_mips = 3,
     .default_fps = 30,     /* fits 60, 120 and (as 28.8) 144 Hz monitors; see frame_estimate */
@@ -535,4 +642,5 @@ const GameInfo GAME = {
     .build_args = build_args,
     .menu_joystick = 1,
     .scan = scan,
+    .speaker_voice = speaker_voice,
 };

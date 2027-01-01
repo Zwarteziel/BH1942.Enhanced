@@ -2,14 +2,15 @@
 #ifndef LWAC_CONFIG_H
 #define LWAC_CONFIG_H
 
-#define STK_BUTTONS 12
+#define STK_BUTTONS 32
 
 typedef struct Config {
     char gamedir[1024];
     char args[128];
     double mips;
     double frame_rate;   /* frames per second in the 3D view, 0 = as fast as the CPU allows */
-    int frame_pacing;    /* 1 = frame_rate fitted to the monitor (a rate that divides its refresh rate) */
+    int frame_pacing;    /* 1 = frame_rate fitted to the monitor (a rate that divides its refresh rate);
+                          * 0 = kept (fps_by_clock: only fitted to the game's timer) */
     int fullscreen;
     int width, height;
     int scale_mode;      /* 0 nearest, 1 linear, 2 sharp (integer prescale + linear) */
@@ -47,7 +48,7 @@ typedef struct Config {
     int rstick_views;
     int diag_keys;       /* Ctrl+F2, Ctrl+F3 and Ctrl+F5 (for testing) */
     /* flight stick: any joystick that is not a gamepad */
-    char stk[STK_BUTTONS][32]; /* button1..button12 */
+    char stk[STK_BUTTONS][32]; /* button1..button32 */
     int stk_ax_x, stk_ax_y, stk_ax_thr, stk_ax_rud; /* axis numbers, -1 = not used */
     int stk_thr_invert, stk_hat_views;
     float stk_deadzone;

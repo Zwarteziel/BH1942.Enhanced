@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include "cpu.h"
 #include "config.h"
+#include "menu.h"
 
 struct Machine;
 
@@ -73,6 +74,16 @@ typedef struct GameInfo {
      * 0 = the core default (40). The 1988/1989 games run per frame, so their
      * speed follows the CPU speed: they get the speed of their machines. */
     double default_mips;
+    /* a changed default: an ini file written by a version before mips_since
+     * ("0.2.32") that still has mips=mips_before (the old default) gets
+     * default_mips, once. Any other value is the player's own and stays.
+     * NULL = none */
+    double mips_before;
+    const char *mips_since;
+    /* the same for a setting of the game's own: called once when the ini file
+     * was written by another version, before it is written again; from = that
+     * version, 1.2.3 as 1002003, 0 = not known. NULL = none */
+    void (*ini_older)(int from);
     /* default frame_rate=: frames per second held in the 3D view (the CPU
      * runs up to 3x faster in heavy scenes and waits in light ones), so a
      * game that runs per frame keeps its speed when the screen gets busy;
@@ -84,6 +95,12 @@ typedef struct GameInfo {
      * (not only one within 12% of frame_rate), and Ctrl+F11/F12 keep
      * adjusting the CPU speed */
     int fps_by_clock;
+    /* 1 = also a game that runs per frame gets its frames on the screen at
+     * even refreshes (with frame_pacing=on): a frame that took a little longer
+     * than the others does not shift by a refresh. The frame rate stays the
+     * same; a frame may be shown up to one refresh later. Games with
+     * fps_by_clock always have this */
+    int even_frames;
     /* 1 = the game waits for the vertical retrace once per frame (as many
      * action games do): frame_rate then sets the emulated monitor's refresh
      * rate instead of holding the frame-present routine, and the CPU sleeps
@@ -137,6 +154,12 @@ typedef struct GameInfo {
     /* monitor=auto: 1 = EGA monitor, 0 = VGA monitor, asked for every frame
      * (e.g. VGA once the game has set VGA colours); NULL = ega_monitor */
     int (*monitor_ega)(struct Machine *m);
+    /* what monitor=auto does, for the ini file: "auto = as ..."; NULL = the core's words */
+    const char *monitor_auto;
+    /* the characters of the DOS text screens: 16 = VGA (9 x 16, a picture of
+     * 720 x 400), 14 = EGA (8 x 14, 640 x 350), 8 = CGA (8 x 8, 640 x 200);
+     * 0 = those of the monitor the game is mostly played with */
+    int text_lines;
     /* game-specific lines of the [game] section of the ini file */
     void (*ini_write)(FILE *f, const Config *c);
     /* a key of the ini file the core does not know (any section but the
@@ -210,6 +233,9 @@ typedef struct GameInfo {
      * profile sets (e.g. from scan once it found the routine); it may change
      * registers and ip. NULL = no address hooks (no cost). */
     void (*addr_hook)(struct Machine *m, int k);
+    /* the game ran into F1 E0..F1 EF, an instruction the profile has put into
+     * its code (n = 0..15): unlike an address hook it costs nothing elsewhere */
+    void (*trap)(struct Machine *m, int n);
     /* sound: audio_tick runs once per millisecond of generated sound, in
      * step with it (e.g. sound effects made of FM notes, written with
      * machine_opl_write); speaker_to_opl replaces the core's way of playing
@@ -284,12 +310,43 @@ typedef struct GameInfo {
      * for the chip (notes are not struck again). 0 = no time. */
     double io_read_us, io_write_us;
     void (*speaker_to_opl)(struct Machine *m, int pit);
+    /* as speaker_to_opl, but asked first: returns 1 when the game plays this
+     * sound itself (e.g. on another channel, next to the core's channel 9), 0
+     * to leave it to the core. pit = -1: be silent (the way of playing
+     * changes, the chip was reset). NULL = none. */
+    int (*speaker_voice)(struct Machine *m, int pit);
     const GameView *view;               /* NULL: no high-resolution 3D view */
     /* a sound source of the game's own (music, effects) on a stream of its
      * own, filled by SDL's audio thread as the sound card asks for more, so
      * that a busy moment in the main thread cannot interrupt it; NULL = none */
     const struct GameAudio *audio;
     const char *view_help;              /* ini comment lines for hires= (with "; ") */
+
+    /* the settings menu (host/menu.h, Ctrl+M): the game's own settings, ended
+     * by an empty item; NULL = only those of the core.
+     * menu_changed: a setting was changed in the menu; the new value has been
+     *   read (ini_read) and the game is held. For what else has to happen, such
+     *   as colours to be set again. NULL = nothing.
+     * menu_theme: the colours a new player gets: "amber" (NULL), "green",
+     *   "white", "ice" or "custom".
+     * menu_custom: the game's own colours for "custom", which the player can
+     *   change: "window=#102030 title=yellow ..." (the names of custom_... in
+     *   the ini file, without custom_); what is left out is as amber. */
+    const MenuItem *menu;
+    void (*menu_changed)(struct Machine *m, const char *section, const char *key);
+    const char *menu_theme, *menu_custom;
+    /* what a button of the gamepad or joystick can do in this game, for the
+     * menu: "O=Engine on/off|joy1=Fire|ALT+P=Pause ..." (values as in
+     * [gamepad]); NULL = a short general list */
+    const char *menu_actions;
+    /* a few words after a setting with this value, e.g. "ROM: found", at most
+     * 22 characters; asked for when the menu opens and when the value changes.
+     * NULL = nothing to say */
+    const char *(*menu_note)(const char *section, const char *key, const char *value);
+    /* an analog rudder (axis_rudder, or triggers set to RUDDER), -1 left to 1
+     * right, for a game that has no rudder keys as SWOTL's (F5 to F9): 1 =
+     * done. NULL = the core presses those keys */
+    int (*rudder)(struct Machine *m, float r);
 } GameInfo;
 
 /* GameInfo.pad_style */
