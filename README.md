@@ -22,55 +22,57 @@ SDL3 handles the window, scaling, sound and controllers.
 ## What's enhanced
 
 _Graphics_
-- **Sky bands** The single-coloured sky gets bands near the horizon. You can choose between dithered or smoother looks, or the original sky.
+- **Sky bands**: The single-coloured sky gets bands near the horizon. You can choose between dithered or smoother looks, or the original sky.
 
-- **High-resolution 3D view** An addition, on by default: the horizon, the aircraft, the ships and the smoke are drawn at 2, 3 or 4 times the resolution, at their precise place and size. Far away the game uses a second, small set of its pictures; here you keep seeing the large ones, so you recognise a plane sooner. The cockpit, the gun sight and the bullets stay as they are. Ctrl+F4 switches back to the original view, or `hires=0` in the ini file. Needs `graphics=vga`.
+- **High-resolution 3D view**: Aircraft, ships and the smoke are drawn at 2, 3 or 4 times the resolution, at their precise place and size. The cockpit, the gun sight and the bullets stay as they are in the original.
 
-- **Ground dots** An addition, off by default: points fixed on the sea show your height and speed when you fly low over the one-coloured water. They are drawn only on the sea, behind planes, ships and the cockpit, in neat rows or scattered (`ground_dots_randomize=1`). Turn them on with `ground_dots=1` in the ini file or Ctrl+D during the game. `ground_dots_spacing` sets the distance between them (360 feet by default, 80 to 2000).
+- **Ground dots**: Dots on the sea show your height and speed when you fly low over the water, to help you judge your height and speed.
 
-- **CRT shader** The VGA mode of Battlehawks uses the 16 EGA colours, so without the high-resolution view the picture looks like an EGA monitor of the time. With that view it looks like a VGA monitor, which has twice the lines and shows the added detail. Both come with the CRT shaders and colour emulation of DOSBox Staging 0.83. Ctrl+F1 chooses one of the two for good.
+- **CRT shader**: The VGA mode of Battlehawks uses the 16 EGA colours. In low-res mode, a EGA-shader is used, while high-res uses a VGA-shader so the details of planes look better.
 
-- **Display** Window or full screen, with the original 4:3 aspect ratio, and *sharp*, *nearest* or *linear* scaling.
+- **Display**: Play the game in a window or full screen, with the original 4:3 aspect ratio, and *sharp*, *nearest* or *linear* scaling.
 
 <br>
 
 _Sound_
-- **AdLib sound** Battlehawks only had PC speaker sound. An optional AdLib mode plays the engine and other tones with a fuller FM sound, emulated with Nuked-OPL3.
+- **AdLib sound**: Battlehawks only had PC speaker sound. An optional AdLib mode plays the engine and other tones with a fuller FM sound, emulated with Nuked-OPL3.
 
-- **Engine sound cutoff fix** An addition: a PC speaker has one voice, so in the original every shot, your own or that of any aircraft nearby, cuts the sound of the engine off for a moment. In AdLib mode the engine now has a voice of its own and keeps running. `engine_sound_fix=0` in the ini file, or the settings menu, gives the original sound.
+- **Engine sound cutoff fix**: the PC speaker used one voice, so in the original every shot would cut the sound of the engine off for a moment. In AdLib mode the engine now has a voice of its own and keeps being heard.
 
-- **Tandy sound** The game contains sound for the Tandy 1000 sound chip that was switched off before release. An experimental option switches it back on.
+- **Tandy sound**: The game contains sound for the Tandy 1000 sound chip that was switched off before release. An experimental option switches it back on.
 
 <br>
 
 _Gameplay_
-- **Steady frame rate** The flight view runs at a steady pace, so the game no longer slows down when many planes and bullets are on screen. By default 30 frames per second, so that every frame stays on a 60, 120 or 144 Hz monitor equally long (on 144 Hz 28.8) and the picture moves evenly. The game moves equally fast at any of these rates. `frame_rate=26.3` gives the pace that LucasArts gave the game in 1993, which on a fast machine moved about 10% faster.
+- **Steady frame rate**: The flight view runs at a steady pace, so the game no longer slows down when many planes and bullets are on screen. The game runs at 30 fps by default, so that every frame stays on a 60, 120 equally long (on 144 Hz 28.8) and the picture moves evenly. Set `frame_rate=26.3` to set the pace that LucasArts gave the game in 1993, which on a fast machine moved about 10% faster.
 
-- **Correct speed** The game measures the speed of the PC at start. That measurement is set to fit the frame rate, so the game is not held back and its timing stays right.
+- **Correct speed**: The game measures the speed of the PC at start. That measurement is set to fit the frame rate, so the game is not held back and its timing stays right.
 
-- **Both editions** Works with the first edition (1988) and with the version in the LucasArts Air Combat Classics bundle (1993), which no longer asks for a password from the manual.
+- **Both editions**: Works with the first edition (1988) and with the version in the LucasArts Air Combat Classics bundle (1993), which no longer asks for a password from the manual.
 
 <br>
 
 _Controls_
-- **Gamepad and flight sticks** Play with a modern controller or a traditional joystick, also through a USB gameport adapter. The joystick calibration of the 1993 edition is answered for you.
+- **Gamepad and flight sticks**: Play with a modern controller or a traditional joystick, also through a USB gameport adapter. The joystick calibration of the 1993 edition is answered for you.
 
-- **Keyboard flying** The arrow keys drive a smooth virtual joystick while you fly. `keyboard_flight=classic` gives the game's own keyboard control.
+- **Keyboard flying**: The arrow keys drive a smooth virtual joystick while you fly. `keyboard_flight=classic` gives the game's own keyboard control.
 
-- **Look around** The right stick or the hat of a flight stick switches between the views to the sides, the rear and forward.
+- **Look around**: The right stick or the hat of a flight stick switches between the views to the sides, the rear and forward.
 
-- **Look up** An addition: the game has no up view, only a down view (3). Keypad 5 (or the number key 5), or the hat or right stick pushed up, looks straight up, as the down view looks straight down, with the game's own camera, so planes above you are drawn as in any other view. The panel says UP. A gamepad or flight stick button can be given it in the ini file (`KP5`). `look_up=0` in the ini file gives the old behaviour (5 looks left, hat up looks forward).
+- **Look up**: the original game has no up view, only a down view. Keypad 5, the hat or r-stick up now make you look straight up.
 
-- **Menus** A push of the stick moves the selection one step, like a key, instead of racing through the menu.
+- **Menus**: A push of the stick moves the selection one step, like a key, instead of racing through the menu.
 
 <br>
 
 _Settings menu_
-- **Settings while you play** Ctrl+M opens a menu in the style of a DOS text screen with nearly all settings, each with a short explanation. The game waits while it is open. The tab Input has a page for the gamepad and one for a flight stick, with up to 32 buttons. Its colours are ice blue; amber, green, white or your own colours are there too.
+- **Settings while you play**: Ctrl+M opens a menu in the style of a DOS text screen with nearly all settings, each with a short explanation. The game waits while it is open.
 
 <br>
 
 All these changes can be turned on or off in the settings menu (Ctrl+M), in the ini file or with hotkeys.
+
+<br>
 
 ## Installation
 
